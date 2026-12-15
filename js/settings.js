@@ -3,7 +3,7 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.2';
+  var APP_VERSION = '2.3';
 
   function row(page, iconName, title, subtitle) {
     return '<button class="set-row" data-act="page" data-page="' + page + '"><span class="set-icon">' + V.icon(iconName) + '</span>' +
@@ -123,8 +123,8 @@
   }
 
   function aboutPage() {
-    return '<section class="card about"><div class="login-logo about-logo">' + V.logoMark() + '</div>' + V.brand() + '<p class="muted">Version ' + APP_VERSION + '</p>' +
-      '<p>Set a big total and a date. Deadline works out what today needs, and keeps every week, month and the final total honest as life happens.</p>' +
+    return '<section class="card about"><div class="login-logo about-logo">' + V.logoMark() + '</div>' + V.brand() + '<p class="tagline">' + V.tagline + '</p><p class="muted">Version ' + APP_VERSION + '</p>' +
+      '<p>' + V.about + '</p>' +
       '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p></section>';
   }
 

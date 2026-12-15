@@ -114,6 +114,13 @@
           'On the new phone, tap the gear, then Backup, tap Restore backup and choose the file.'
         ],
         notes: ['Without an account, everything lives on this phone only. Clearing your browser\'s data clears it, so save a backup now and then.'] },
+      { id: 'report', title: 'Your completion report and certificate', summary: 'A summary of the whole goal, with PDFs to keep.',
+        steps: [
+          'When you reach your total, or the deadline passes, a "See your completion report" row appears on Today and on the goal\'s page.',
+          'The report shows how many days you hit, missed and took off, your longest streak, your best day and each month and week.',
+          'Tap Download certificate for a one-page certificate of completion, or Download full record for every day, week and month.'
+        ],
+        notes: ['On an iPhone the PDF opens in the share sheet. Choose Save to Files or Print from there.', 'The first PDF needs a connection. After that they work offline.'] },
       { id: 'trouble', title: 'Something looks wrong', summary: 'Quick fixes for the common ones.',
         steps: [
           'Target looks too high: check the goal\'s page for days off, and the Calendar tab for missed days being made up.',

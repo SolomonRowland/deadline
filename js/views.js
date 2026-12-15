@@ -9,6 +9,7 @@
   // Line icons, drawn on a 24x24 grid.
   var ICONS = {
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    award: '<circle cx="12" cy="9" r="5.5"/><path class="hi" d="M8.6 13.6L7 21l5-2.6 5 2.6-1.6-7.4"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path class="hi" d="M8 3v4M16 3v4"/><rect class="hi-fill" x="13.5" y="13.5" width="4" height="4" rx=".6"/>',
     flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
     settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
@@ -103,9 +104,9 @@
       '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go</span></div></section>';
     if (s.status === 'after') {
       return h + '<section class="card"><h2>' + (s.remaining <= 0 ? 'You made it' : 'Deadline passed') + '</h2>' +
-        '<p>' + num(s.done) + ' of ' + num(s.target) + ' ' + unit + '. Add your next goal on the Goals tab.</p></section>' + statsCard(s);
+        '<p>' + num(s.done) + ' of ' + num(s.target) + ' ' + unit + '. Add your next goal on the Goals tab.</p></section>' + reportCard(view, s) + statsCard(s);
     }
-    h += recapCard(view, s) + todayCard(goal, s) + D.views.team(goal, s.todayKey);
+    h += recapCard(view, s) + reportCard(view, s) + todayCard(goal, s) + D.views.team(goal, s.todayKey);
     s.periods.forEach(function (p, i) { h += periodCard(s, p, i); });
     if (S.canEdit(goal)) h += '<button class="add-sub" data-act="add-sub">+ Add a sub-deadline</button>';
     return h + statsCard(s);
@@ -333,6 +334,7 @@
       (s.status === 'active' && s.dayNum > 1 ? '<span class="pill ' + pace.cls + '">' + pace.text + '</span>' : '') + '</div>' +
       '<div class="period-nums"><span class="n">' + num(s.done) + '</span><span class="muted"> / ' + num(s.target) + ' ' + esc(F.unit(view)) + '</span></div>' +
       bar(s.percent, s.percent >= 100, true) + '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go · by ' + esc(F.shortDate(view.end)) + '</span></div></section>';
+    h += reportCard(view, s);
     s.periods.forEach(function (p, i) { if (p.kind !== 'final') h += periodCard(s, p, i); });
     h += plan(goal, view, s);
     h += '<section class="rows">' +
@@ -574,7 +576,68 @@
     }).join('') + '</ul><div class="btns"><button class="primary" data-act="new">' + icon('plus') + ' Add Goal</button></div>');
   }
 
+  // ---------- completion report ----------
+  var TAGLINE = 'Big goals, one day at a time.';
+  var ABOUT = 'Built for people who set hard goals. Pick a total and a date. Deadline gives you one number a day and adjusts when life happens, until the work is done.';
+  function finished(view, s) { return window.DeadlineReport.isFinished(E, view, s.todayKey); }
+  // The way in, shown on Today and on the goal's page once the goal is reached or its deadline has passed.
+  function reportCard(view, s) {
+    if (!finished(view, s)) return '';
+    var reached = s.done >= s.target;
+    return '<section class="rows report-row"><button class="set-row" data-act="report"><span class="set-icon">' + icon('award') + '</span>' +
+      '<span class="set-text"><b>' + (reached ? 'See your completion report' : 'See your final report') + '</b><span>' +
+      (reached ? 'How every day went, and your certificate' : 'How every day went, and a copy to keep') + '</span></span>' + icon('chevron') + '</button></section>';
+  }
+  function donut(c, total, rate) {
+    var at = 0, rings = [['hit', c.hit], ['partial', c.partial], ['missed', c.missed]].map(function (p) {
+      var share = total ? p[1] / total * 100 : 0, ring = share <= 0 ? '' :
+        '<circle class="donut-' + p[0] + '" cx="21" cy="21" r="15.915" pathLength="100" stroke-dasharray="' + share.toFixed(2) + ' ' + (100 - share).toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '"/>';
+      at += share; return ring;
+    }).join('');
+    return '<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="' + num(c.hit) + ' days hit, ' + num(c.partial) + ' partial, ' + num(c.missed) + ' missed">' +
+      '<circle class="donut-track" cx="21" cy="21" r="15.915"/><g transform="rotate(-90 21 21)">' + rings + '</g>' +
+      '<text x="21" y="21.5" class="donut-n">' + num(rate, 0) + '%</text><text x="21" y="26.6" class="donut-l">days hit</text></svg>';
+  }
+  function spanList(spans, unit) {
+    return '<ul class="list span-list">' + spans.map(function (p) {
+      var made = p.done >= p.planned - 0.5;
+      return '<li><span class="span-name"><b>' + esc(p.label) + '</b><span class="muted small">' + esc(F.shortDate(p.startKey)) + (p.endKey === p.startKey ? '' : ' to ' + esc(F.shortDate(p.endKey))) +
+        ' · ' + num(p.hit) + ' hit, ' + num(p.missed) + ' missed' + (p.off ? ', ' + num(p.off) + ' off' : '') + '</span></span>' +
+        '<span class="span-nums"><b' + (made ? '' : ' class="short"') + '>' + num(p.done) + '</b><span class="muted small">of ' + num(p.planned) + '</span></span></li>';
+    }).join('') + '</ul>';
+  }
+  function report(view, s) {
+    var r = window.DeadlineReport.build(E, view, s.todayKey), c = r.counts, unit = esc(F.unit(view));
+    var words = r.reached
+      ? 'You set out to do ' + num(r.target) + ' ' + unit + ' by ' + esc(F.shortDate(r.endKey)) + ' and finished on ' + esc(F.longDate(r.finishedKey)) + ', ' + F.plural(r.daysTaken, 'day') + ' after you started.'
+      : 'You set out to do ' + num(r.target) + ' ' + unit + ' by ' + esc(F.shortDate(r.endKey)) + ' and got to ' + num(r.done) + ', which is ' + num(r.short) + ' short.';
+    var h = '<div class="page-head"><div class="page-bar"><button class="back" data-act="report-back">' + icon('back') + '<span>Back</span></button></div>' +
+      '<h1 class="page-title">' + (r.reached ? 'Completion report' : 'Final report') + '</h1></div>' +
+      '<section class="hero report-hero"><div class="kicker">' + esc(view.name || 'Untitled') + '</div>' +
+      '<div class="big">' + num(r.done) + '</div><div class="big-sub">' + unit + ' completed</div>' +
+      '<div class="report-head">' + esc(r.headline) + '</div>' +
+      '<div class="hero-foot"><span>' + esc(F.shortDate(r.startKey)) + ' to ' + esc(F.shortDate(r.endKey)) + '</span><span>' + num(r.percent, 0) + '% of ' + num(r.target) + '</span></div></section>' +
+      '<section class="card"><h2>How you did</h2><p>' + words + '</p>' +
+      '<div class="donut-row">' + donut(c, r.counted, r.hitRate) + '<ul class="donut-key">' +
+      '<li><i class="key-hit"></i><b>' + num(c.hit) + '</b> days hit</li>' +
+      '<li><i class="key-partial"></i><b>' + num(c.partial) + '</b> partial days</li>' +
+      '<li><i class="key-missed"></i><b>' + num(c.missed) + '</b> missed days</li>' +
+      '<li><i class="key-off"></i><b>' + num(c.off) + '</b> days off</li></ul></div>' +
+      '<div class="stats"><div><b>' + F.short(r.longestStreak) + '</b><span>longest streak</span></div>' +
+      '<div><b>' + F.short(r.best.amount) + '</b><span>best day' + (r.best.key ? ', ' + esc(F.shortDate(r.best.key)) : '') + '</span></div>' +
+      '<div><b>' + num(r.average, r.decimals || (r.average < 100 ? 1 : 0)) + '</b><span>average per active day</span></div></div></section>' +
+      '<section class="card"><h2>' + (r.reached ? 'Your certificate' : 'Keep a copy') + '</h2>' +
+      '<p class="muted small">' + (r.reached ? 'A one-page certificate of completion, and a separate full record with every day, week and month.'
+        : 'A one-page final report, and a separate full record with every day, week and month.') + '</p>' +
+      '<div class="btns stack"><button class="primary" data-act="pdf" data-kind="certificate">' + (r.reached ? 'Download certificate (PDF)' : 'Download final report (PDF)') + '</button>' +
+      '<button class="ghost" data-act="pdf" data-kind="record">Download full record (PDF)</button></div></section>' +
+      '<section class="card"><h2>By month</h2>' + spanList(r.months, unit) + '</section>' +
+      '<section class="card"><details class="weeks"><summary><h2>By week</h2><span class="muted small">' + F.plural(r.weeks.length, 'week') + '</span></summary>' + spanList(r.weeks, unit) + '</details></section>';
+    return h;
+  }
+
   D.views = {
+    tagline: TAGLINE, about: ABOUT, reportCard: reportCard, report: report, finished: finished,
     icon: icon, logoMark: logoMark, brand: brand, bar: bar, header: header, nav: nav, viewingBanner: viewingBanner, toast: toast,
     today: today, team: team, calendar: calendar, plan: plan, goalsList: goalsList, goalPage: goalPage, reminderSheet: reminderSheet, editor: editor, customRow: customRow,
     daySheet: daySheet, periodSheet: periodSheet, switchSheet: switchSheet, chartTip: chartTip, moment: moment

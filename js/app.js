@@ -57,11 +57,28 @@
     var view = S.viewedGoal(goal), s = E.summary(view, E.localTodayKey());
     showRail(s.status === 'before' ? null : s.percent);
     var body = ui.tab === 'calendar' ? V.calendar(view, s)
+      : ui.report && ui.tab !== 'settings' && V.finished(view, s) ? openReport(view, s)
       : ui.tab === 'goals' ? (ui.goalPage ? V.goalPage(goal, view, s) : V.goalsList())
       : ui.tab === 'settings' ? D.settings.render(goal)
       : V.today(goal, view, s);
-    return V.header(view) + (ui.tab === 'settings' || (ui.tab === 'goals' && !ui.goalPage) ? '' : V.viewingBanner(goal)) +
+    return V.header(view) + (ui.tab === 'settings' || (ui.tab === 'goals' && !ui.goalPage && !ui.report) ? '' : V.viewingBanner(goal)) +
       '<main class="view">' + body + '</main>' + V.nav(ui.tab) + sheet(goal, view, s);
+  }
+  // The report page. Opening it starts fetching the PDF maker, so the download buttons answer quickly.
+  function openReport(view, s) {
+    if (!R.framed && D.pdf) D.pdf.ready().catch(function () { /* the button will say so */ });
+    return V.report(view, s);
+  }
+  var pdfBusy = false;
+  function makePdf(kind, goal) {
+    if (R.framed) { toast('PDFs download from the real app at deadline.roveloper.com'); return; }
+    if (pdfBusy) return;
+    var view = S.viewedGoal(goal), who = S.viewedUser(goal);
+    var r = window.DeadlineReport.build(E, view, E.localTodayKey());
+    pdfBusy = true; toast('Making your PDF...');
+    D.pdf.make(kind, r, { owner: D.cloud.enabled ? D.cloud.realName(who) : '' }).then(function (file) {
+      pdfBusy = false; clearToast(); return D.pdf.save(file);
+    }).catch(function () { pdfBusy = false; toast('Could not make the PDF. Check your connection and try again.'); });
   }
   function sheet(goal, view, s) {
     var open = ui.sheet;
@@ -80,7 +97,7 @@
   }
 
   function screenKey() {
-    return [D.cloud.needsAuth() ? 'auth' : ui.tab, ui.goalPage, ui.page, ui.guide, ui.sheet ? ui.sheet.type + (ui.sheet.key || ui.sheet.index || '') : '', state.currentId].join('|');
+    return [D.cloud.needsAuth() ? 'auth' : ui.tab, ui.goalPage, ui.report, ui.page, ui.guide, ui.sheet ? ui.sheet.type + (ui.sheet.key || ui.sheet.index || '') : '', state.currentId].join('|');
   }
   // Go to a different screen: redraw from the top with nothing carried over.
   function go(changes) {
@@ -227,11 +244,14 @@
   var ACTIONS = {
     tab: function (b) {
       var tab = b.getAttribute('data-tab');
-      go({ tab: tab, sheet: null, page: null, pageFrom: null, guide: null, calMonth: null, goalPage: false });
+      go({ tab: tab, sheet: null, page: null, pageFrom: null, guide: null, calMonth: null, goalPage: false, report: false });
     },
     page: function (b) { go({ pageFrom: ui.tab, tab: 'settings', page: b.getAttribute('data-page'), guide: null }); },
-    'open-goal': function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ goalPage: true, who: null, calMonth: null }); },
-    'goals-back': function () { go({ goalPage: false }); },
+    'open-goal': function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ goalPage: true, report: false, who: null, calMonth: null }); },
+    'goals-back': function () { go({ goalPage: false, report: false }); },
+    report: function () { go({ report: true, sheet: null }); },
+    'report-back': function () { go({ report: false }); },
+    pdf: function (b, goal) { makePdf(b.getAttribute('data-kind'), goal); },
     edit: function (b, goal) { openEditor(S.clone(goal)); },
     'rem-new': function (b) { ui.sheet = { type: 'reminder', key: b.getAttribute('data-key') }; render(); },
     'rem-del': function (b) {
@@ -265,7 +285,7 @@
       if (month > 11) { month = 0; year++; }
       ui.calMonth = [year, month]; render();
     },
-    pick: function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ tab: ui.tab === 'goals' ? 'goals' : 'today', page: null, sheet: null, who: null, calMonth: null }); },
+    pick: function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ tab: ui.tab === 'goals' ? 'goals' : 'today', page: null, sheet: null, who: null, calMonth: null, report: false }); },
     'new': function () { ui.page = null; ui.sheet = null; openEditor(S.newGoal()); },
     'add-sub': function (b, goal) { ui.page = null; openEditor(S.clone(goal), 'subs'); },
     'edit-cancel': closeEditor,
@@ -470,7 +490,7 @@
     render: function () { if (ui.tab !== 'edit') render(); },
     toast: function (text) { toast(text); },
     replaceGoals: S.replaceGoals,
-    pick: function (id) { state.currentId = id; S.save(); go({ tab: 'today', page: null, who: null }); }
+    pick: function (id) { state.currentId = id; S.save(); go({ tab: 'today', page: null, who: null, report: false }); }
   });
   render();
   R.schedule();

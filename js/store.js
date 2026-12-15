@@ -58,6 +58,7 @@
     guide: null,      // which Help Center guide is open
     calMonth: null,   // [year, month] shown on the calendar
     sheet: null,      // { type: 'day', key } | { type: 'period', index } | { type: 'switch' }
+    report: false,    // the completion report is open
     who: null,        // teammate whose progress is on screen (shared deadlines)
     whoGoal: null,
     editing: null,    // the copy of a deadline being edited

@@ -299,7 +299,7 @@
     return '<section class="card soft"><p>' + what + ' ' + (C.auth.mode === 'up' ? 'Create an account to join.' : 'Sign in to join.') + '</p></section>';
   }
   // Laid out like RP Manager's sign-in: logo on top, one form, a Create account / Sign in switch and one big button.
-  var AUTH_LEADS = { in: 'Sign in to see your goals, your plan and your team.', up: 'Your goals follow you to any phone or computer you sign in on.',
+  var AUTH_LEADS = { in: 'Sign in to see your goals, your plan and your team.', up: D.views.about,
     forgot: 'Enter your email and we\'ll send you a link to choose a new password.', newpass: 'Your phone can save the new password for next time.' };
   function renderAuth() {
     var mode = C.auth.mode, up = mode === 'up', pick = mode === 'in' || up;
@@ -309,7 +309,7 @@
         (auto === 'new-password' ? ' placeholder="At least 8 characters"' : '') + '><button type="button" class="peek" data-cloud="peek" aria-pressed="false" aria-label="Show password">Show</button></span>');
     }
     var h = '<main class="view auth"><div class="login">' +
-      '<div class="login-logo">' + D.views.logoMark() + '<span class="wordmark">DEAD<b>LINE</b></span></div>' +
+      '<div class="login-logo">' + D.views.logoMark() + '<span class="wordmark">DEAD<b>LINE</b></span><span class="tagline">' + D.views.tagline + '</span></div>' +
       (mode === 'in' ? '' : '<h1>' + AUTH_TITLES[mode] + '</h1>') +
       (C.joinCode && mode !== 'newpass' ? inviteNote() : '<p class="lead">' + AUTH_LEADS[mode] + '</p>') +
       // Always there (hidden when empty) so a message appearing doesn't rebuild the form and wipe what was typed.
@@ -600,7 +600,7 @@
   });
 
   D.cloud = {
-    init: init, queue: queue, pull: pull, toRow: toRow, nameOf: nameOf, uuid: uuid,
+    init: init, queue: queue, pull: pull, toRow: toRow, nameOf: nameOf, realName: function (uid) { var p = C.profiles[uid || (C.user && C.user.id)]; return (p && p.name) || ''; }, uuid: uuid,
     needsAuth: needsAuth, renderAuth: renderAuth, accountPage: accountPage, peoplePage: peoplePage,
     statusLine: statusLine, peopleLine: peopleLine,
     pushReady: pushReady, pushOn: pushOn, enablePush: enablePush, disablePush: disablePush, savePushPrefs: savePushPrefs, teamPing: teamPing,

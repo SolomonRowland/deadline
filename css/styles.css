@@ -450,3 +450,35 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .recap-x { background: none; border: 0; color: var(--muted); padding: 10px; margin: -10px -10px -6px 0; min-height: 0; }
 .recap-x .icon { width: 20px; height: 20px; }
 .recap p { margin: 4px 0; }
+
+/* 18. Completion report */
+.tagline { font: 600 13px/1.3 var(--head); letter-spacing: .08em; color: var(--muted); text-align: center; margin: 0; }
+.login-logo .tagline { margin-top: -4px; }
+.about .tagline { margin: 6px 0 2px; }
+.report-row { margin: 0 0 12px; }
+.report-row .set-row { border-color: var(--laser-edge); }
+.report-row .set-icon { color: var(--laser-text); }
+.report-head { font: 700 20px/1.2 var(--head); margin: 14px 0 4px; }
+.donut-row { display: flex; align-items: center; gap: 18px; margin: 14px 0 4px; }
+.donut { width: 132px; height: 132px; flex: none; }
+.donut circle { fill: none; stroke-width: 5.2; }
+.donut-track { stroke: var(--surface); }
+.donut-hit { stroke: var(--laser); } .donut-partial { stroke: var(--text); } .donut-missed { stroke: var(--rest); }
+.donut-n { font: 700 8.4px var(--head); fill: var(--text); text-anchor: middle; }
+.donut-l { font: 500 3px var(--body); fill: var(--muted); text-anchor: middle; }
+.donut-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; color: var(--muted); }
+.donut-key b { color: var(--text); font: 700 16px var(--head); margin-right: 2px; }
+.donut-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 9px; }
+.key-hit { background: var(--laser); } .key-partial { background: var(--text); } .key-missed { background: var(--rest); } .key-off { border: 1.5px solid var(--line-strong); }
+.btns.stack { display: grid; gap: 10px; margin-top: 12px; }
+.btns.stack button { width: 100%; }
+.span-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.span-name, .span-nums { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.span-nums { align-items: flex-end; flex: none; }
+.span-nums b { font: 700 17px var(--head); font-variant-numeric: tabular-nums; }
+.span-nums b.short { color: var(--laser-text); }
+.weeks summary { display: flex; align-items: baseline; justify-content: space-between; cursor: pointer; list-style: none; min-height: 32px; }
+.weeks summary::-webkit-details-marker { display: none; }
+.weeks summary h2 { margin: 0; }
+.weeks summary h2::after { content: ' +'; color: var(--laser-text); }
+.weeks[open] summary h2::after { content: ' -'; }
