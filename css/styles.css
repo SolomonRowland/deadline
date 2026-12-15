@@ -194,7 +194,7 @@ input[type=radio]:checked::after { content: ""; width: 8px; height: 8px; border-
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .stats div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
-.stats b { display: block; font: 700 20px var(--head); font-variant-numeric: tabular-nums; }
+.stats b { display: block; font: 700 20px var(--head); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stats span { color: var(--muted); font-size: 12px; }
 
 /* ---------- 6. Calendar ---------- */
@@ -277,7 +277,7 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
 .set-icon .icon { width: 21px; height: 21px; }
 .set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .set-text b { font-weight: 600; }
-.set-text > span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-text > span { color: var(--muted); font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .set-text .bar { margin: 8px 4px 2px 0; }
 .set-value { font: 700 16px var(--head); color: var(--muted); }
 .set-row.cur .set-text b, .set-row.cur .set-value { color: var(--laser-text); }
@@ -328,7 +328,7 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
 /* ---------- 13. Header gear, Goals, editor bar, reminders, notifications, chart, moments ---------- */
 .top-row { display: flex; align-items: center; justify-content: space-between; }
 .top-row .brand { margin-bottom: 6px; }
-.gear { background: none; border: 0; padding: 4px; margin: -6px -6px 0 0; color: var(--muted); border-radius: var(--r); }
+.gear { background: none; border: 0; padding: 9px; margin: -11px -9px -9px 0; color: var(--muted); border-radius: var(--r); }
 .gear.on { color: var(--laser); }
 .gear .icon { width: 26px; height: 26px; }
 .add-btn, .edit-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: 1px solid var(--laser-edge); color: var(--laser-text); border-radius: var(--r); padding: 8px 12px; font: 600 14px var(--head); letter-spacing: .03em; }
@@ -433,3 +433,10 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 @keyframes pull-pulse { 50% { opacity: .45; transform: scale(.85); } }
 @media (prefers-reduced-motion: reduce) { #pull.busy .pull-mark .icon.mark { animation: none; } }
 .field-hint { margin: -4px 0 4px; }
+
+/* 16. Small phones (iPhone SE and mini): dates and checkpoints fit */
+@media (max-width: 380px) {
+  input[type=date], input[type=time] { padding-left: 10px; padding-right: 8px; font-size: 16px; }
+  .custom { grid-template-columns: minmax(0, 1fr); }
+  .custom .link { justify-self: start; }
+}

@@ -115,6 +115,11 @@
     if (s.isRest) {
       inner = '<div class="ring-big">Rest</div><div class="ring-sub">' + (s.doneToday ? num(s.doneToday) + ' logged anyway' : 'day off') + '</div>';
       fraction = 1;
+    } else if (s.done >= s.target) {
+      inner = '<div class="ring-big">✓</div><div class="ring-sub">Goal reached</div>';
+      fraction = 1;
+    } else if (!(s.todayTarget > 0)) {
+      inner = '<div class="ring-big">✓</div><div class="ring-sub">Nothing due today</div>';
     } else if (s.todayLeft <= 0) {
       inner = '<div class="ring-big">✓</div><div class="ring-sub">' + num(s.doneToday) + ' of ' + num(s.todayTarget) + '</div>';
     } else {
@@ -152,9 +157,9 @@
     if (s.dayNum < 2 || !s.stats.daysCounted) return '';
     var st = s.stats;
     var h = '<section class="card"><h2>So far</h2><div class="stats">' +
-      '<div><b>' + num(st.streak) + '</b><span>day streak</span></div>' +
-      '<div><b>' + num(st.bestDay) + '</b><span>best day</span></div>' +
-      '<div><b>' + num(st.daysHit) + '/' + num(st.daysCounted) + '</b><span>days hit</span></div></div>';
+      '<div><b>' + F.short(st.streak) + '</b><span>day streak</span></div>' +
+      '<div><b>' + F.short(st.bestDay) + '</b><span>best day</span></div>' +
+      '<div><b>' + F.short(st.daysHit) + '/' + F.short(st.daysCounted) + '</b><span>days hit</span></div></div>';
     if (s.projected != null && s.status === 'active') {
       h += '<p class="muted small">At your average of ' + num(s.avgPerActiveDay, s.plan.decimals) + ' per active day you\'d finish with about <b>' + num(Math.round(s.projected)) + '</b>.</p>';
     }
@@ -506,7 +511,7 @@
       '<div class="card-head"><h2>' + esc(p.name) + '</h2><span class="muted small">' + esc(F.shortDate(p.startKey)) + ' – ' + esc(F.shortDate(p.endKey)) + '</span></div>' +
       '<div class="period-nums"><span class="n">' + num(shown) + '</span><span class="muted"> / ' + num(Math.round(outOf)) + ' ' + esc(F.unit(view)) + '</span></div>' +
       bar(outOf ? shown / outOf * 100 : 100, p.met, true) +
-      '<div class="stats"><div><b>' + num(p.need) + '</b><span>still to go</span></div>' +
+      '<div class="stats"><div><b>' + F.short(p.need) + '</b><span>still to go</span></div>' +
       '<div><b>' + num(p.activeLeft) + '</b><span>active days left</span></div>' +
       '<div><b>' + (p.met ? '✓' : num(p.pace)) + '</b><span>' + (p.met ? 'covered' : 'per day') + '</span></div></div>' +
       '<ul class="day-rows">' + rows + '</ul>' + (trimmed ? '<p class="muted small">Showing the days around today. The Calendar tab has every day.</p>' : ''));

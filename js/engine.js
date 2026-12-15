@@ -351,6 +351,8 @@
         for (var i = 0; i < ends.length; i++) {
           if (ends[i] < today) continue;
           var startDay = i ? ends[i - 1] + 1 : plan.start;
+          // Two cadences can land on the same dates (a quarter clipped to a December start is just December): show it once.
+          if (out.periods.some(function (p) { return p.startDay === startDay && p.endDay === ends[i]; })) break;
           out.periods.push(periodInfo(plan, today, periodName(list.cadence, ends[i]), startDay, ends[i], list.cadence.type));
           break;
         }
