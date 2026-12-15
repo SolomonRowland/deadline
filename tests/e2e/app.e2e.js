@@ -17,6 +17,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   const shot = name => page.screenshot({ path: `${SHOTS}/${name}.png` });
   const noOverflow = async where => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), where + ' fits the screen width');
 
+  await page.addInitScript(() => { navigator.setAppBadge = (n) => { window.__badge = n; return Promise.resolve(); }; navigator.clearAppBadge = () => { window.__badge = 0; return Promise.resolve(); }; });
   await page.clock.setFixedTime(new Date('2027-01-06T09:00:00'));
   await page.goto(BASE);
 
@@ -24,7 +25,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await page.waitForSelector('#ed');
   const blank = await page.evaluate(() => [...document.querySelectorAll('#ed input, #ed select')].every(el =>
     el.type === 'checkbox' || el.type === 'radio' ? !el.checked : el.value === '' && !el.placeholder));
-  expect(blank, 'new deadline form starts blank with no suggestions');
+  expect(blank, 'new goal form starts blank with no suggestions');
   await page.click('#ed button[type=submit]');
   await page.fill('input[name=name]', '100K push-ups'); await page.fill('input[name=target]', '0');
   await page.fill('input[name=start]', '2027-01-01'); await page.fill('input[name=end]', '2026-12-31');
@@ -91,30 +92,62 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await page.click('[data-act=cal][data-step="1"]');
   expect((await text('.cal-head h2')).toLowerCase().includes('february'), 'next month');
 
-  // Plan
-  await page.click('[data-tab=plan]'); await page.waitForSelector('.offform');
+  // Goals tab: list, a goal's page, days off, chart
+  await page.click('[data-tab=goals]'); await page.waitForSelector('.goal-card');
+  expect(await page.locator('[data-act=new]').count() === 1, 'Goals tab has Add Goal');
+  await shot('a6-goals'); await noOverflow('Goals');
+  await page.click('.goal-card'); await page.waitForSelector('.offform');
+  expect(await page.locator('.page-bar [data-act=edit]').count() === 1, 'goal page has Edit at the top');
+  expect(await page.locator('.chart svg path.you').count() === 1, 'goal page shows the 30-day chart');
+  await page.locator('.chart svg').click({ position: { x: 60, y: 60 } });
+  expect(!(await page.locator('.chart-tip').isHidden()) && /You .* Pace /.test(await text('.chart-tip')), 'touching the chart shows a day');
   await page.fill('.offform input[name=from]', '2027-01-12'); await page.fill('.offform input[name=to]', '2027-01-13');
   await page.click('.offform button[value=off]');
-  expect((await text('#toast')).includes('Took off 2 days'), 'Plan takes a range of days off');
-  await shot('a6-plan'); await noOverflow('Plan');
+  expect((await text('#toast')).includes('Took off 2 days'), 'a goal page takes a range of days off');
+  await shot('a6-goal-page'); await noOverflow('Goal page');
+  await page.evaluate(() => window.scrollTo(0, 900)); await shot('a6-goal-page-2');
 
-  // Switch-deadline sheet
+  // Quick-add buttons from the goal page
+  await page.click('.set-row[data-page=quick]'); await page.waitForSelector('form[data-form=quick]');
+  await page.fill('form[data-form=quick] input >> nth=0', '20'); await page.fill('form[data-form=quick] input >> nth=3', '');
+  await page.click('form[data-form=quick] button[type=submit]');
+  expect(await page.locator('.offform').count() === 1, 'saving quick-add returns to the goal page');
+  await page.click('[data-tab=today]');
+  expect((await page.locator('.chips button').allInnerTexts()).join(' ') === '+20 +25 +50', 'Today uses the custom quick-add buttons');
+
+  // Calendar reminder
+  await page.click('[data-tab=calendar]'); await page.click('[data-act=rem-new]'); await page.waitForSelector('form[data-form=reminder]');
+  await shot('a12-reminder-sheet');
+  await page.fill('form[data-form=reminder] input[name=date]', '2027-01-20'); await page.fill('form[data-form=reminder] input[name=time]', '18:30');
+  await page.fill('form[data-form=reminder] input[name=note]', 'Max set test');
+  await page.click('form[data-form=reminder] button[type=submit]');
+  expect(await page.locator('.day[data-key="2027-01-20"].has-rem').count() === 1, 'a reminder marks its day');
+  expect((await text('.rem-row')).includes('Max set test'), 'the reminder is listed under the calendar');
+  await shot('a13-calendar-reminder');
+  await page.click('.rem-row [data-act=rem-del]');
+  expect(await page.locator('.rem-row').count() === 0, 'a reminder can be removed');
+  await page.click('[data-act=undo]');
+  expect(await page.locator('.rem-row').count() === 1, 'and put back');
+
+  // Switch sheet
   await page.click('[data-act=switch]'); await page.waitForSelector('.sheet');
-  expect(await page.locator('.sheet [data-act=pick]').count() === 1, 'header opens the deadline switcher');
+  expect(await page.locator('.sheet [data-act=pick]').count() === 1, 'header opens the goal switcher');
   await shot('a7-switch'); await page.click('.sheet [data-act=close]');
 
-  // Settings and each page
-  await page.click('[data-tab=settings]'); await page.waitForSelector('.set-row');
+  // Settings (gear) and each page
+  await page.click('.gear'); await page.waitForSelector('.set-row');
   await shot('a8-settings'); await noOverflow('Settings');
-  for (const name of ['deadlines', 'people', 'reminders', 'account', 'backup', 'about']) {
+  for (const name of ['people', 'quick', 'notifications', 'account', 'backup', 'about']) {
     await page.click(`[data-page=${name}]`); await page.waitForSelector('.page-head');
     await shot('a9-' + name); await noOverflow('Settings ' + name);
-    if (name === 'reminders') {
-      await page.click('[data-act=rem-add]');
-      expect(await page.locator('.rem input').count() === 1, 'adds a reminder time');
-      await page.fill('.rem input', '06:30');
+    if (name === 'notifications') {
+      await page.click('.pref input[data-key=evening]');
+      expect(await page.evaluate(() => Deadline.reminders.prefs().evening === null), 'turning off the evening nudge is saved');
+      await page.click('.pref input[data-key=evening]');
+      await page.fill('.pref-time[data-key=morning]', '06:30'); await page.locator('.pref-time[data-key=morning]').dispatchEvent('change');
       const ics = await page.evaluate(() => Deadline.reminders.calendarFile(Deadline.store.current()));
-      expect(/DTSTART:20270106T063000/.test(ics) && /UNTIL=20271231T235959/.test(ics), 'calendar file uses the time and ends on the deadline');
+      expect(/DTSTART:20270106T063000/.test(ics) && /DTSTART:20270106T190000/.test(ics) && /UNTIL=20271231T235959/.test(ics), 'calendar file uses the morning and evening times');
+      expect((await text('.example')).includes('Today:'), 'shows what the morning message looks like');
     }
     await page.click('[data-act=back]');
   }
@@ -138,29 +171,58 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await shot('b-' + id + '-appearance');
     await page.click('[data-tab=today]'); await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500); await shot('b-' + id + '-today');
     await page.click('[data-tab=calendar]'); await shot('b-' + id + '-calendar');
-    await page.click('[data-tab=settings]'); await shot('b-' + id + '-settings');
+    await page.click('[data-tab=goals]'); await page.click('.goal-card'); await page.waitForTimeout(300); await shot('b-' + id + '-goal');
+    await page.click('.gear'); await shot('b-' + id + '-settings');
     await page.click('[data-page=appearance]');
   }
   await page.click('[data-act=theme][data-id=light]'); await page.reload(); await page.waitForSelector('.log');
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme')) === 'light', 'the look is remembered');
   await page.evaluate(() => Deadline.store.setTheme('black'));
 
-  // Edit keeps logs; second deadline; delete
-  await page.click('[data-tab=settings]'); await page.click('[data-page=edit]'); await page.waitForSelector('#ed');
-  expect((await text('.editor h1')).toLowerCase() === 'edit deadline', 'editing says Edit deadline');
+  // Edit keeps logs; second goal; delete
+  await page.click('[data-tab=goals]'); await page.click('.goal-card'); await page.click('.page-bar [data-act=edit]'); await page.waitForSelector('#ed');
+  expect((await text('.editor h1')).toLowerCase() === 'edit goal', 'editing says Edit goal');
+  expect(await page.locator('.savebar [data-act=edit-cancel]').count() === 1, 'Save and Close sit in the bottom bar');
+  await shot('c0-edit');
   expect(await page.inputValue('input[name=clabel]') === 'Summer', 'custom checkpoint is kept');
-  await page.fill('input[name=name]', '100K in 2027'); await page.click('#ed button[type=submit]'); await page.waitForSelector('.log');
-  expect((await text('.goal-name')).includes('100K in 2027') && (await text('.big')) === '2,130', 'saving an edit keeps everything logged');
-  await page.click('[data-act=switch]'); await page.click('.sheet [data-act=new]'); await page.waitForSelector('#ed');
-  expect((await text('.editor h1')).toLowerCase() === 'new deadline', 'a second deadline says New deadline');
+  await page.fill('input[name=name]', '100K in 2027'); await page.click('#ed button[type=submit]'); await page.waitForSelector('.offform');
+  expect((await text('.page-title')).includes('100K in 2027'), 'saving returns to the goal page');
+  await page.click('[data-tab=today]');
+  expect((await text('.big')) === '2,130', 'saving an edit keeps everything logged');
+  await page.click('[data-tab=goals]'); await page.click('.page-head [data-act=new]'); await page.waitForSelector('#ed');
+  expect((await text('.editor h1')).toLowerCase() === 'new goal', 'Add Goal opens a new goal');
   await page.fill('input[name=name]', 'Read 24 books'); await page.fill('input[name=target]', '24');
   await page.fill('input[name=start]', '2027-02-01'); await page.fill('input[name=end]', '2027-12-31'); await page.click('#ed button[type=submit]');
-  await page.waitForSelector('.hero');
-  expect((await text('.kicker')).toLowerCase().includes('starts'), 'a deadline that has not started counts down');
+  await page.waitForSelector('.page-bar');
+  expect((await text('.page-title')).includes('Read 24 books'), 'the new goal opens its page');
+  await page.click('[data-act=goals-back]');
+  expect(await page.locator('.goal-card').count() === 2, 'the new goal is listed');
+  await page.click('[data-tab=today]');
+  expect((await text('.kicker')).toLowerCase().includes('starts'), 'a goal that has not started counts down');
   await shot('c1-before-start');
-  await page.click('[data-tab=settings]'); await page.click('[data-page=edit]');
-  await page.click('[data-act=delete]'); await page.click('[data-act=delete]'); await page.waitForSelector('.log');
-  expect((await text('.goal-name')).includes('100K in 2027'), 'deleting returns to the remaining deadline');
+  await page.click('[data-tab=goals]'); await page.click('.goal-card.cur'); await page.click('.page-bar [data-act=edit]');
+  await page.click('[data-act=delete]'); await page.click('[data-act=delete]');
+  await page.click('[data-tab=today]'); await page.waitForSelector('.log');
+  expect((await text('.goal-name')).includes('100K in 2027'), 'deleting leaves the other goal');
+
+  // Milestone moment: crossing 10%
+  await page.fill('#amount', '8000'); await page.click('.log button');
+  await page.waitForSelector('.moment');
+  expect((await text('.moment h2')).toLowerCase() === '10% done', 'crossing 10% shows a milestone');
+  await shot('c2-milestone');
+  await page.click('.moment [data-act=moment-close]');
+  expect(await page.locator('.moment').count() === 0, 'the milestone closes');
+
+  // App icon badge
+  await page.evaluate(() => Deadline.reminders.updateBadge());
+  const badge = await page.evaluate(() => window.__badge);
+  const left = await page.evaluate(() => Math.round(Deadline.engine.summary(Deadline.store.current(), Deadline.engine.localTodayKey()).todayLeft));
+  expect(badge === left, 'app icon badge shows what is left today (' + badge + ')');
+
+  // Smoothness: still background, local font
+  expect(await page.evaluate(() => [...document.querySelectorAll('.fx *')].every(el => getComputedStyle(el).animationName === 'none')), 'nothing in the background animates');
+  expect(await page.evaluate(() => document.querySelector('.smoke').complete && document.querySelector('.smoke').naturalWidth > 0), 'smoke image loads');
+  expect(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 16px "Chakra Petch"'); }), 'bundled font loads');
 
   // Backup round trip
   const kept = await page.evaluate(async () => {

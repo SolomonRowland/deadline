@@ -21,7 +21,10 @@
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
-    chevron: '<path d="M9 5l7 7-7 7"/>'
+    chevron: '<path d="M9 5l7 7-7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
   };
   function icon(name) {
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
@@ -56,14 +59,15 @@
   // ---------- frame ----------
   function header(goal) {
     var endYear = E.parts(E.keyToDay(goal.end)).y;
-    return '<header class="top">' + brand() +
-      '<button class="goal-switch" data-act="switch" aria-label="Switch deadline">' +
+    return '<header class="top"><div class="top-row">' + brand() +
+      '<button class="gear' + (S.ui.tab === 'settings' ? ' on' : '') + '" data-act="tab" data-tab="settings" aria-label="Settings">' + icon('gear') + '</button></div>' +
+      '<button class="goal-switch" data-act="switch" aria-label="Switch goal">' +
       '<span class="goal-name">' + esc(goal.name || 'My deadline') + ' <span class="caret">▾</span></span>' +
       '<span class="goal-sub">' + num(+goal.target) + ' ' + esc(F.unit(goal)) + ' by ' + esc(F.shortDate(goal.end)) + ', ' + endYear + '</span>' +
       '</button></header>';
   }
   function nav(tab) {
-    var tabs = [['today', 'Today', logoMark()], ['calendar', 'Calendar', icon('calendar')], ['plan', 'Plan', icon('flag')], ['settings', 'Settings', icon('settings')]];
+    var tabs = [['today', 'Today', logoMark()], ['calendar', 'Calendar', icon('calendar')], ['goals', 'Goals', icon('target')]];
     return '<nav class="tabs">' + tabs.map(function (t) {
       return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-tab="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></button>';
     }).join('') + '</nav>';
@@ -120,7 +124,7 @@
     if (S.canLog(goal)) {
       h += '<form class="log" data-form="log"><input id="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="How many?" aria-label="How many did you do">' +
         '<button class="primary" type="submit">Add</button></form>' +
-        '<div class="chips">' + [10, 25, 50, 100].map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + n + '</button>'; }).join('') + '</div>' +
+        '<div class="chips">' + D.settings.quickButtons(goal).map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + num(n) + '</button>'; }).join('') + '</div>' +
         '<div class="row-links"><button class="link" data-act="day" data-key="' + s.todayKey + '">Edit today</button>' +
         (s.offStanding ? '' : '<button class="link" data-act="rest-toggle" data-key="' + s.todayKey + '">' + (s.isRest ? 'Cancel day off' : 'Take today off') + '</button>') + '</div>';
     }
@@ -187,7 +191,9 @@
     var first = E.keyToDay(year + '-' + (month < 9 ? '0' : '') + (month + 1) + '-01');
     var daysInMonth = E.parts(first + 31 - E.parts(first + 31).d).d;
     var lastOfMonth = first + daysInMonth - 1;
-    var h = '<section class="card cal"><div class="cal-head">' +
+    var reminders = D.reminders.prefs().reminders, hasReminder = {};
+    reminders.forEach(function (r) { hasReminder[r.date] = true; });
+    var h = '<section class="card cal"><div class="cal-top"><button class="add-btn" data-act="rem-new">' + icon('plus') + 'Add reminder</button></div><div class="cal-head">' +
       '<button data-act="cal" data-step="-1" aria-label="Previous month"' + (first <= plan.start ? ' disabled' : '') + '>‹</button>' +
       '<h2>' + E.monthName(first) + ' ' + year + '</h2>' +
       '<button data-act="cal" data-step="1" aria-label="Next month"' + (lastOfMonth >= plan.end ? ' disabled' : '') + '>›</button></div><div class="cal-grid">';
@@ -210,19 +216,85 @@
       }
       if (day === s.today) cls += ' now';
       if (isCheckpoint[day]) cls += ' cp';
+      if (hasReminder[key]) cls += ' has-rem';
       h += '<button class="' + cls + '" data-act="day" data-key="' + key + '"' + (inRange ? '' : ' disabled') + '>' +
         '<span class="dn">' + E.parts(day).d + '</span><span class="dv">' + value + '</span></button>';
     }
     return h + '</div><div class="legend"><span class="lg met">Hit</span><span class="lg part">Partial</span><span class="lg miss">Missed</span>' +
       '<span class="lg rest">Off</span><span class="lg cp">Checkpoint</span></div>' +
-      '<p class="muted small">Past days show what was logged. Future days show the target if every day from today is hit. Tap a day to log it or take it off.</p></section>';
+      '<p class="muted small">Past days show what was logged. Future days show the target if every day from today is hit. Tap a day to log it or take it off.</p></section>' +
+      reminderList(reminders, s.todayKey);
+  }
+  // Upcoming one-time reminders.
+  function reminderList(reminders, todayKey) {
+    var ahead = reminders.filter(function (r) { return r.date >= todayKey; }).sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
+    if (!ahead.length) return '';
+    return '<section class="card"><h2>Reminders</h2><ul class="list">' + ahead.map(reminderRow).join('') + '</ul></section>';
+  }
+  function reminderRow(r) {
+    return '<li class="rem-row"><span class="rem-bell">' + icon('bell') + '</span><span class="rem-text"><b>' + esc(F.shortDate(r.date)) + ', ' + esc(timeLabel(r.time)) + '</b>' +
+      (r.note ? '<span class="muted small">' + esc(r.note) + '</span>' : '') + '</span>' +
+      '<button class="link" data-act="rem-ics" data-id="' + esc(r.id) + '">Calendar</button>' +
+      '<button class="link danger" data-act="rem-del" data-id="' + esc(r.id) + '">Remove</button></li>';
+  }
+  function timeLabel(hhmm) {
+    var p = String(hhmm).split(':'), h = +p[0];
+    return (h % 12 || 12) + ':' + p[1] + (h < 12 ? ' AM' : ' PM');
+  }
+  function reminderSheet(date) {
+    return sheet('Add reminder', '<h2>Add reminder</h2><form class="form" data-form="reminder">' +
+      '<div class="two"><label>Date<input type="date" name="date" value="' + esc(date || E.localTodayKey()) + '" required></label>' +
+      '<label>Time<input type="time" name="time" required></label></div>' +
+      '<label>Note<input name="note" maxlength="120"></label>' +
+      '<p class="muted small">Arrives as a notification. Tap Calendar next to it afterwards to also add it to your phone\'s calendar.</p>' +
+      '<div class="btns"><button class="ghost" type="button" data-act="close">Close</button><button class="primary" type="submit">Save</button></div></form>', true);
   }
 
-  // ---------- Plan ----------
+  // ---------- Goals ----------
+  function goalsList() {
+    var todayKey = E.localTodayKey(), goals = S.state.goals;
+    var h = '<div class="page-head row"><h1 class="page-title">Goals</h1><button class="add-btn" data-act="new">' + icon('plus') + 'Add Goal</button></div>';
+    if (!goals.length) return h + '<section class="card"><p class="muted">No goals yet. Tap Add Goal to set one.</p></section>';
+    return h + goals.map(function (g) {
+      var s = E.summary(g, todayKey), theirs = S.shared(g) && g.ownerId !== S.me();
+      var foot = s.status === 'before' ? 'Starts ' + F.shortDate(g.start)
+        : s.status === 'after' ? (s.remaining <= 0 ? 'Finished' : 'Ended ' + F.shortDate(g.end))
+        : 'Day ' + num(s.dayNum) + ' of ' + num(s.totalDays) + (s.isRest ? ' · Day off' : s.todayLeft > 0 ? ' · ' + num(s.todayLeft) + ' left today' : ' · Today covered');
+      return '<button class="card goal-card' + (g.id === S.state.currentId ? ' cur' : '') + '" data-act="open-goal" data-id="' + esc(g.id) + '">' +
+        '<span class="goal-card-top"><b>' + esc(g.name || 'Untitled') + '</b><span class="goal-pct">' + num(s.percent, 0) + '%</span></span>' +
+        '<span class="muted small">' + num(s.done) + ' of ' + num(s.target) + ' ' + esc(F.unit(g)) + ' by ' + esc(F.shortDate(g.end)) + ', ' + E.parts(E.keyToDay(g.end)).y +
+        (theirs ? ' · ' + esc(D.cloud.nameOf(g.ownerId)) + '\'s' : '') + '</span>' +
+        bar(s.percent, s.percent >= 100) + '<span class="small">' + foot + '</span>' + V_chev() + '</button>';
+    }).join('');
+  }
+  function V_chev() { return '<span class="goal-chev">' + icon('chevron') + '</span>'; }
+
+  // One goal's page: progress, sub-deadlines, the chart, the days ahead, days off and checkpoints.
+  function goalPage(goal, view, s) {
+    var pace = paceText(s.aheadBy);
+    var h = '<div class="page-head"><div class="page-bar"><button class="back" data-act="goals-back">' + icon('back') + '<span>Goals</span></button>' +
+      (S.canEdit(goal) ? '<button class="edit-btn" data-act="edit">Edit</button>' : '') + '</div>' +
+      '<h1 class="page-title">' + esc(goal.name || 'Untitled') + '</h1></div>' +
+      '<section class="card"><div class="card-head"><span class="kicker">' + (s.status === 'before' ? 'Starts ' + esc(F.longDate(view.start))
+        : s.status === 'after' ? 'Ended ' + esc(F.longDate(view.end)) : 'Day ' + num(s.dayNum) + ' of ' + num(s.totalDays)) + '</span>' +
+      (s.status === 'active' && s.dayNum > 1 ? '<span class="pill ' + pace.cls + '">' + pace.text + '</span>' : '') + '</div>' +
+      '<div class="period-nums"><span class="n">' + num(s.done) + '</span><span class="muted"> / ' + num(s.target) + ' ' + esc(F.unit(view)) + '</span></div>' +
+      bar(s.percent, s.percent >= 100, true) + '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go · by ' + esc(F.shortDate(view.end)) + '</span></div></section>';
+    s.periods.forEach(function (p, i) { if (p.kind !== 'final') h += periodCard(s, p, i); });
+    h += plan(goal, view, s);
+    h += '<section class="rows">' +
+      '<button class="set-row" data-act="page" data-page="people"><span class="set-icon">' + icon('people') + '</span><span class="set-text"><b>People and sharing</b><span>' + esc(D.cloud.peopleLine(goal)) + '</span></span>' + icon('chevron') + '</button>' +
+      (S.canLog(goal) ? '<button class="set-row" data-act="page" data-page="quick"><span class="set-icon">' + icon('plus') + '</span><span class="set-text"><b>Quick-add buttons</b><span>' +
+        D.settings.quickButtons(goal).map(function (n) { return '+' + num(n); }).join('  ') + '</span></span>' + icon('chevron') + '</button>' : '') + '</section>';
+    return h;
+  }
+
   function plan(goal, view, s) {
     var p = s.plan, unit = esc(F.unit(view));
     var from = Math.max(s.today, p.start), day, i;
-    var h = '<section class="card"><h2>Next 7 days</h2><ul class="list">';
+    var h = history(view, s);
+    if (s.status === 'after') return h;
+    h += '<section class="card"><h2>Next 7 days</h2><ul class="list">';
     for (day = from, i = 0; day <= p.end && i < 7; day++, i++) {
       var key = E.dayToKey(day), active = E.isActive(p, day);
       h += '<li><button class="li-btn" data-act="day" data-key="' + key + '"><span>' + esc(F.dayLabel(key, s.todayKey)) + '</span>' +
@@ -267,6 +339,67 @@
     return h + '</ul><p class="muted small">The number on the right is the running total needed by that date.</p></section>';
   }
 
+  // ---------- last 30 days ----------
+  // Running total against the pace line. One axis, two lines named at their ends, tap for a day's numbers.
+  var CHART = { w: 340, h: 170, left: 8, right: 84, top: 14, bottom: 24 };
+  function history(view, s) {
+    var p = s.plan, last = Math.min(s.today, p.end), first = Math.max(p.start, last - 29);
+    if (last - first < 1) return '';
+    var points = [];
+    for (var day = first; day <= last; day++) points.push({ day: day, you: E.doneThrough(p, day), pace: E.paceThrough(p, day) });
+    var low = Math.min(points[0].you, points[0].pace), high = Math.max(points[points.length - 1].you, points[points.length - 1].pace);
+    points.forEach(function (pt) { low = Math.min(low, pt.you, pt.pace); high = Math.max(high, pt.you, pt.pace); });
+    if (high - low < 1) high = low + 1;
+    var c = CHART, plotW = c.w - c.left - c.right, plotH = c.h - c.top - c.bottom;
+    function x(day) { return c.left + (day - first) / (last - first) * plotW; }
+    function y(v) { return c.top + (1 - (v - low) / (high - low)) * plotH; }
+    function line(key) { return points.map(function (pt, i) { return (i ? 'L' : 'M') + x(pt.day).toFixed(1) + ' ' + y(pt[key]).toFixed(1); }).join(''); }
+    var end = points[points.length - 1];
+    // Keep the two end labels apart.
+    var youY = y(end.you), paceY = y(end.pace);
+    if (Math.abs(youY - paceY) < 26) { var mid = (youY + paceY) / 2, up = end.you >= end.pace; youY = mid + (up ? -13 : 13); paceY = mid + (up ? 13 : -13); }
+    var data = points.map(function (pt) { return [pt.day, Math.round(pt.you), Math.round(pt.pace)].join(','); }).join(';');
+    return '<section class="card"><h2>Last ' + points.length + ' days</h2>' +
+      '<div class="chart" data-first="' + first + '" data-points="' + data + '" data-unit="' + esc(F.unit(view)) + '">' +
+      '<svg viewBox="0 0 ' + c.w + ' ' + c.h + '" role="img" aria-label="Running total ' + num(Math.round(end.you)) + ' against a pace of ' + num(Math.round(end.pace)) + ' over the last ' + points.length + ' days">' +
+      '<line class="grid" x1="' + c.left + '" x2="' + (c.w - c.right) + '" y1="' + y(low) + '" y2="' + y(low) + '"/>' +
+      '<line class="grid" x1="' + c.left + '" x2="' + (c.w - c.right) + '" y1="' + y(high) + '" y2="' + y(high) + '"/>' +
+      '<path class="pace" d="' + line('pace') + '"/><path class="you" d="' + line('you') + '"/>' +
+      '<circle class="you-end" cx="' + x(end.day) + '" cy="' + y(end.you) + '" r="4"/>' +
+      '<text class="end-label" x="' + (c.w - c.right + 8) + '" y="' + (youY + 4) + '">You ' + num(Math.round(end.you)) + '</text>' +
+      '<text class="end-label muted-label" x="' + (c.w - c.right + 8) + '" y="' + (paceY + 4) + '">Pace ' + num(Math.round(end.pace)) + '</text>' +
+      '<text class="axis" x="' + c.left + '" y="' + (c.h - 6) + '">' + esc(F.shortDate(E.dayToKey(first))) + '</text>' +
+      '<text class="axis" x="' + (c.w - c.right) + '" y="' + (c.h - 6) + '" text-anchor="end">' + (last === s.today ? 'Today' : esc(F.shortDate(E.dayToKey(last)))) + '</text>' +
+      '<line class="cursor" y1="' + c.top + '" y2="' + (c.h - c.bottom) + '" x1="-10" x2="-10"/></svg>' +
+      '<div class="chart-tip" hidden></div></div>' +
+      '<p class="muted small">Your running total against the steady pace to the deadline. Touch the chart to see a day.</p></section>';
+  }
+  // Touch or hover: the day under the finger.
+  function chartTip(chart, clientX) {
+    var svg = chart.querySelector('svg'), box = svg.getBoundingClientRect(), c = CHART;
+    var rows = chart.getAttribute('data-points').split(';').map(function (r) { return r.split(',').map(Number); });
+    var frac = ((clientX - box.left) / box.width * c.w - c.left) / (c.w - c.left - c.right);
+    var row = rows[Math.max(0, Math.min(rows.length - 1, Math.round(frac * (rows.length - 1))))];
+    var cx = c.left + (row[0] - rows[0][0]) / Math.max(1, rows[rows.length - 1][0] - rows[0][0]) * (c.w - c.left - c.right);
+    var cursor = svg.querySelector('.cursor');
+    cursor.setAttribute('x1', cx); cursor.setAttribute('x2', cx);
+    var tip = chart.querySelector('.chart-tip'), diff = row[1] - row[2];
+    tip.hidden = false;
+    tip.innerHTML = '<b>' + esc(F.shortDate(E.dayToKey(row[0]))) + '</b> You ' + num(row[1]) + ' · Pace ' + num(row[2]) +
+      ' <span class="' + (diff >= 0 ? 'good-t' : 'bad-t') + '">' + (diff >= 0 ? '+' : '−') + num(Math.abs(diff)) + '</span>';
+    tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth, cx / c.w * box.width - tip.offsetWidth / 2)) + 'px';
+  }
+
+  // ---------- moments ----------
+  // A short celebration when a milestone or a sub-deadline is reached.
+  function moment(m) {
+    var big = m.kind === 'milestone';
+    return '<div class="moment-bg" data-act="moment-close"></div><div class="moment' + (big ? ' milestone' : '') + '" role="status">' +
+      (big ? ring(m.percent / 100, '<div class="ring-big">' + m.percent + '%</div>') : '<div class="moment-line"><i></i></div>') +
+      '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
+      '<div class="btns"><button class="primary" data-act="moment-close">Keep going</button></div></div>';
+  }
+
   // ---------- deadline form ----------
   var CADENCE_CHOICES = [['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['quarterly', 'Every quarter'],
     ['half', 'Every half-year (Jun 30, Dec 31)'], ['yearly', 'Every year (Dec 31)']];
@@ -277,7 +410,7 @@
     function check(name, value, on, label) {
       return '<label class="check"><input type="checkbox" name="' + name + '" value="' + value + '"' + (on ? ' checked' : '') + '> ' + label + '</label>';
     }
-    return '<main class="view editor"><section class="hero slim">' + brand() + '<h1>' + (isNew ? 'New deadline' : 'Edit deadline') + '</h1></section>' +
+    return '<main class="view editor"><section class="hero slim">' + brand() + '<h1>' + (isNew ? 'New goal' : 'Edit goal') + '</h1></section>' +
       '<form id="ed" class="card form" data-form="editor">' +
       '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" required></label>' +
       '<div class="two"><label>Total<input name="target" type="number" inputmode="decimal" min="0" step="any" value="' + esc(goal.target) + '" required></label>' +
@@ -309,9 +442,9 @@
       '<label class="check"><input type="radio" name="catchUp" value="next"' + (goal.catchUp === 'next' ? ' checked' : '') + '> Add it all to my next day</label></fieldset>' +
 
       '<p class="err" id="ed-err" role="alert"></p>' +
-      '<div class="btns"><button class="primary" type="submit">' + (isNew ? 'Start' : 'Save') + '</button>' +
-      (S.state.goals.length ? '<button type="button" class="ghost" data-act="edit-cancel">Cancel</button>' : '') + '</div></form>' +
-      (isNew ? '' : '<section class="card"><button class="link danger" data-act="delete">Delete this deadline' +
+      '<div class="savebar">' + (S.state.goals.length ? '<button type="button" class="ghost" data-act="edit-cancel">Close</button>' : '') +
+      '<button class="primary" type="submit">' + (isNew ? 'Start' : 'Save') + '</button></div></form>' +
+      (isNew ? '' : '<section class="card"><button class="link danger" data-act="delete">Delete this goal' +
         (S.shared(goal) && Object.keys(goal.people || {}).length > 1 ? ' for everyone' : '') + '</button></section>') + '</main>';
   }
   function customRow(c) {
@@ -324,9 +457,9 @@
   }
 
   // ---------- sheets ----------
-  function sheet(title, body) {
+  function sheet(title, body, ownButtons) {
     return '<div class="sheet-bg" data-act="close"></div><div class="sheet" role="dialog" aria-label="' + esc(title) + '">' + body +
-      '<div class="btns"><button class="link" data-act="close">Close</button></div></div>';
+      (ownButtons ? '' : '<div class="btns"><button class="link" data-act="close">Close</button></div>') + '</div>';
   }
 
   // One day: log its total or take it off.
@@ -346,6 +479,9 @@
     if (canLog && !standing) {
       h += '<div class="btns"><button class="ghost" data-act="rest-toggle" data-key="' + key + '">' + (rest ? 'Put this day back on' : 'Take this day off') + '</button></div>';
     }
+    var todays = D.reminders.prefs().reminders.filter(function (r) { return r.date === key; });
+    if (todays.length) h += '<ul class="list">' + todays.map(reminderRow).join('') + '</ul>';
+    if (day >= s.today) h += '<div class="btns"><button class="ghost" data-act="rem-new" data-key="' + key + '">' + icon('plus') + ' Add reminder</button></div>';
     return sheet(F.longDate(key), h);
   }
 
@@ -377,17 +513,17 @@
   // Pick another deadline or start a new one.
   function switchSheet(goal) {
     var todayKey = E.localTodayKey();
-    return sheet('Your deadlines', '<h2>Your deadlines</h2><ul class="list">' + S.state.goals.map(function (g) {
+    return sheet('Your goals', '<h2>Your goals</h2><ul class="list">' + S.state.goals.map(function (g) {
       var theirs = S.shared(g) && g.ownerId !== S.me();
       return '<li><button class="li-btn' + (g.id === goal.id ? ' cur' : '') + '" data-act="pick" data-id="' + esc(g.id) + '">' +
         '<span>' + esc(g.name || 'Untitled') + (theirs ? ' <span class="muted small">· ' + esc(D.cloud.nameOf(g.ownerId)) + '\'s</span>' : '') + '</span>' +
         '<span class="muted">' + num(E.summary(g, todayKey).percent, 0) + '%</span></button></li>';
-    }).join('') + '</ul><div class="btns"><button class="primary" data-act="new">New deadline</button></div>');
+    }).join('') + '</ul><div class="btns"><button class="primary" data-act="new">' + icon('plus') + ' Add Goal</button></div>');
   }
 
   D.views = {
     icon: icon, brand: brand, bar: bar, header: header, nav: nav, viewingBanner: viewingBanner, toast: toast,
-    today: today, team: team, calendar: calendar, plan: plan, editor: editor, customRow: customRow,
-    daySheet: daySheet, periodSheet: periodSheet, switchSheet: switchSheet
+    today: today, team: team, calendar: calendar, plan: plan, goalsList: goalsList, goalPage: goalPage, reminderSheet: reminderSheet, editor: editor, customRow: customRow,
+    daySheet: daySheet, periodSheet: periodSheet, switchSheet: switchSheet, chartTip: chartTip, moment: moment
   };
 })();

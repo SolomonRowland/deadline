@@ -269,6 +269,25 @@ grant execute on function public.accept_invite(text) to authenticated;
 grant execute on function public.join_deadline(uuid) to authenticated;
 grant execute on function public.invite_info(text) to anon, authenticated;
 
+-- ---------- push notifications ----------
+-- One row per phone that turned on notifications. Only its owner can see or change it.
+-- The notify and team-ping server functions read it with the service key.
+create table if not exists public.push_subscriptions (
+  endpoint   text primary key,
+  user_id    uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  p256dh     text not null,
+  auth       text not null,
+  time_zone  text not null default 'UTC',
+  prefs      jsonb not null default '{}'::jsonb,
+  last_sent  jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user on public.push_subscriptions (user_id);
+alter table public.push_subscriptions enable row level security;
+drop policy if exists push_own on public.push_subscriptions;
+create policy push_own on public.push_subscriptions for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
 -- ---------- live updates ----------
 do $$ begin
   begin alter publication supabase_realtime add table public.logs; exception when others then null; end;

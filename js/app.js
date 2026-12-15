@@ -7,10 +7,43 @@
   var CADENCE_ORDER = ['days', 'weekly', 'biweekly', 'monthly', 'quarterly', 'half', 'yearly'];
 
   // ---------- drawing ----------
+  // Redraw. Staying on the same screen, only what changed is touched, so typing, focus, scroll and
+  // animations carry on undisturbed. Moving to another screen redraws it fresh.
+  var lastScreen = null;
   function render() {
-    var keep = remember();
-    $app.innerHTML = screen();
-    restore(keep);
+    var key = screenKey(), html = screen();
+    if (key !== lastScreen || !$app.firstChild) $app.innerHTML = html;
+    else { var next = document.createElement('div'); next.innerHTML = html; morphChildren($app, next); }
+    lastScreen = key;
+    scheduleBadge();
+  }
+  function morphChildren(from, to) {
+    var a = from.childNodes, b = to.childNodes, i;
+    for (i = 0; i < b.length; i++) {
+      if (i >= a.length) { from.appendChild(b[i].cloneNode(true)); continue; }
+      morph(a[i], b[i]);
+    }
+    while (a.length > b.length) from.removeChild(from.lastChild);
+  }
+  function morph(el, to) {
+    if (el.nodeType !== to.nodeType || el.nodeName !== to.nodeName || (el.nodeType === 1 && el.id !== to.id)) {
+      el.parentNode.replaceChild(to.cloneNode(true), el); return;
+    }
+    if (el.nodeType !== 1) { if (el.nodeValue !== to.nodeValue) el.nodeValue = to.nodeValue; return; }
+    var attrs = to.attributes, k;
+    for (k = el.attributes.length - 1; k >= 0; k--) { var name = el.attributes[k].name; if (!to.hasAttribute(name)) el.removeAttribute(name); }
+    for (k = 0; k < attrs.length; k++) {
+      var old = el.getAttribute(attrs[k].name);
+      if (old === attrs[k].value) continue;
+      el.setAttribute(attrs[k].name, attrs[k].value);
+      // A field's typed value only changes when the app itself changed what it should show.
+      if (attrs[k].name === 'value' && 'value' in el) el.value = attrs[k].value;
+      if (attrs[k].name === 'checked') el.checked = true;
+    }
+    if ((el.type === 'checkbox' || el.type === 'radio') && el.checked !== to.hasAttribute('checked')) el.checked = to.hasAttribute('checked');
+    if (el.nodeName === 'SELECT') { morphChildren(el, to); var sel = to.querySelector('option[selected]'); if (sel) el.value = sel.value; return; }
+    if (el.nodeName === 'TEXTAREA') return;
+    morphChildren(el, to);
   }
   function screen() {
     if (D.cloud.enabled && !D.cloud.ready) { showRail(null); return '<main class="view"><p class="muted center">Loading</p></main>'; }
@@ -24,10 +57,10 @@
     var view = S.viewedGoal(goal), s = E.summary(view, E.localTodayKey());
     showRail(s.status === 'before' ? null : s.percent);
     var body = ui.tab === 'calendar' ? V.calendar(view, s)
-      : ui.tab === 'plan' ? V.plan(goal, view, s)
+      : ui.tab === 'goals' ? (ui.goalPage ? V.goalPage(goal, view, s) : V.goalsList())
       : ui.tab === 'settings' ? D.settings.render(goal)
       : V.today(goal, view, s);
-    return V.header(view) + (ui.tab === 'settings' ? '' : V.viewingBanner(goal)) +
+    return V.header(view) + (ui.tab === 'settings' || (ui.tab === 'goals' && !ui.goalPage) ? '' : V.viewingBanner(goal)) +
       '<main class="view">' + body + '</main>' + V.nav(ui.tab) + sheet(goal, view, s);
   }
   function sheet(goal, view, s) {
@@ -36,6 +69,7 @@
     if (open.type === 'day') return V.daySheet(goal, view, s, open.key);
     if (open.type === 'period' && s.periods[open.index]) return V.periodSheet(view, s, s.periods[open.index]);
     if (open.type === 'switch') return V.switchSheet(goal);
+    if (open.type === 'reminder') return V.reminderSheet(open.key);
     return '';
   }
   // The thin laser on the left edge that fills as the whole deadline fills.
@@ -45,43 +79,41 @@
     if (percent != null) $rail.firstChild.style.setProperty('--p', percent.toFixed(2) + '%');
   }
 
-  // Redrawing replaces the page, so carry over anything half-typed, the cursor and the sheet's scroll.
-  function fieldKey(el) {
-    var form = el.closest('form');
-    return (form ? (form.getAttribute('data-form') || form.getAttribute('data-cloud') || '') : '') + '/' + (el.id || el.name || '');
-  }
-  function remember() {
-    var keep = { values: {}, focus: null, sheetScroll: 0 };
-    Array.prototype.forEach.call($app.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]), select'), function (el) {
-      if (el.value !== el.defaultValue || el.tagName === 'SELECT') keep.values[fieldKey(el)] = el.value;
-    });
-    var active = document.activeElement;
-    if (active && $app.contains(active) && /INPUT|SELECT/.test(active.tagName)) keep.focus = fieldKey(active);
-    var open = $app.querySelector('.sheet');
-    if (open) keep.sheetScroll = open.scrollTop;
-    keep.screen = screenKey();
-    return keep;
-  }
-  function restore(keep) {
-    if (keep.screen !== screenKey()) return;   // moved to a different screen: start clean
-    Array.prototype.forEach.call($app.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]), select'), function (el) {
-      var key = fieldKey(el);
-      if (key in keep.values && key !== '/') el.value = keep.values[key];
-      if (keep.focus && key === keep.focus) el.focus({ preventScroll: true });
-    });
-    var open = $app.querySelector('.sheet');
-    if (open && keep.sheetScroll) open.scrollTop = keep.sheetScroll;
-  }
   function screenKey() {
-    return [D.cloud.needsAuth() ? 'auth' : ui.tab, ui.page, ui.guide, ui.sheet ? ui.sheet.type + (ui.sheet.key || ui.sheet.index || '') : '', state.currentId].join('|');
+    return [D.cloud.needsAuth() ? 'auth' : ui.tab, ui.goalPage, ui.page, ui.guide, ui.sheet ? ui.sheet.type + (ui.sheet.key || ui.sheet.index || '') : '', state.currentId].join('|');
   }
   // Go to a different screen: redraw from the top with nothing carried over.
   function go(changes) {
     Object.keys(changes || {}).forEach(function (k) { ui[k] = changes[k]; });
     clearToast();
-    $app.innerHTML = screen();
+    lastScreen = null;
+    render();
     window.scrollTo(0, 0);
   }
+
+  var badgeTimer = 0;
+  function scheduleBadge() { clearTimeout(badgeTimer); badgeTimer = setTimeout(R.updateBadge, 400); }
+
+  // ---------- moments ----------
+  var MILESTONES = [10, 25, 50, 75, 90, 100];
+  // Compare before and after a change: a milestone crossed, or a sub-deadline just covered.
+  function celebrate(goal, before) {
+    var after = E.summary(goal, E.localTodayKey()), crossed = null;
+    MILESTONES.forEach(function (m) { if (before.percent < m && after.percent >= m) crossed = m; });
+    if (crossed) {
+      return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Deadline reached' : crossed + '% done',
+        text: F.num(after.done) + ' of ' + F.num(after.target) + ' ' + F.unit(goal) + (crossed === 100 ? '. You did it.' : '. ' + F.num(after.remaining) + ' to go.') });
+    }
+    after.periods.forEach(function (p, i) {
+      var was = before.periods[i];
+      if (crossed || p.kind === 'final' || !was || was.name !== p.name || was.met || !p.met) return;
+      crossed = true;
+      showMoment({ kind: 'period', title: p.name + ' covered', text: 'Anything extra counts toward what\'s next.' });
+    });
+  }
+  var $moment = document.getElementById('moment');
+  function showMoment(m) { $moment.innerHTML = V.moment(m); }
+  function closeMoment() { $moment.innerHTML = ''; }
 
   // ---------- messages ----------
   var toastTimer = 0, undoAction = null;
@@ -105,9 +137,11 @@
   function addToday(amount) {
     var goal = S.current(), key = E.localTodayKey();
     if (!goal || !(amount > 0) || !S.canLog(goal)) return;
-    var id = goal.id, before = +goal.logs[key] || 0;
+    var id = goal.id, before = +goal.logs[key] || 0, was = E.summary(goal, key);
     setLog(goal, key, before + amount);
     changed();
+    celebrate(goal, was);
+    D.cloud.teamPing(goal, amount, key);
     toast('Added ' + F.num(amount) + ' ' + F.unit(goal), function () {
       var g = S.goalById(id);   // look it up again: a sync may have replaced the object
       if (g) { setLog(g, key, Math.max(0, (+g.logs[key] || 0) - amount)); changed(); }
@@ -173,31 +207,44 @@
     }
     state.currentId = goal.id; ui.editing = null;
     S.save(); R.schedule();
-    go({ tab: 'today', page: null, calMonth: null, who: null });
+    go({ tab: ui.editFrom === 'goals' ? 'goals' : 'today', goalPage: ui.editFrom === 'goals', page: null, calMonth: null, who: null });
   }
   function openEditor(goal, scrollTo) {
     ui.editing = goal;
+    ui.editFrom = ui.tab === 'edit' ? ui.editFrom : ui.tab;
     go({ tab: 'edit', sheet: null });
     var target = scrollTo && document.getElementById(scrollTo);
     if (target) target.scrollIntoView({ block: 'start' });
   }
   function closeEditor() {
     ui.editing = null;
-    go({ tab: ui.page === 'edit' ? 'settings' : 'today', page: null });
+    go({ tab: ui.editFrom || 'today', page: null });
   }
 
   // ---------- taps ----------
   var armedDelete = null;
   var ACTIONS = {
-    tab: function (b) { go({ tab: b.getAttribute('data-tab'), sheet: null, page: null, guide: null, calMonth: null }); },
-    page: function (b, goal) {
-      var name = b.getAttribute('data-page');
-      if (name === 'edit') { ui.page = 'edit'; openEditor(S.clone(goal)); return; }
-      if (name === 'reminders') (goal.reminders = goal.reminders || []).sort();
-      go({ page: name, guide: null });
+    tab: function (b) {
+      var tab = b.getAttribute('data-tab');
+      go({ tab: tab, sheet: null, page: null, pageFrom: null, guide: null, calMonth: null, goalPage: false });
     },
+    page: function (b) { go({ pageFrom: ui.tab, tab: 'settings', page: b.getAttribute('data-page'), guide: null }); },
+    'open-goal': function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ goalPage: true, who: null, calMonth: null }); },
+    'goals-back': function () { go({ goalPage: false }); },
+    edit: function (b, goal) { openEditor(S.clone(goal)); },
+    'rem-new': function (b) { ui.sheet = { type: 'reminder', key: b.getAttribute('data-key') }; render(); },
+    'rem-del': function (b) {
+      var id = b.getAttribute('data-id'), list = R.prefs().reminders, gone = list.filter(function (r) { return r.id === id; })[0];
+      R.setPrefs({ reminders: list.filter(function (r) { return r.id !== id; }) }); render();
+      toast('Reminder removed', function () { R.setPrefs({ reminders: R.prefs().reminders.concat([gone]) }); render(); });
+    },
+    'rem-ics': function (b) { var r = R.prefs().reminders.filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (r) R.downloadReminder(r); },
     guide: function (b) { go({ guide: b.getAttribute('data-id') }); },
-    back: function () { if (ui.guide) go({ guide: null }); else go({ page: null }); },
+    back: function () {
+      if (ui.guide) go({ guide: null });
+      else if (ui.pageFrom === 'goals') go({ tab: 'goals', page: null, pageFrom: null });
+      else go({ page: null });
+    },
     'switch': function () { ui.sheet = { type: 'switch' }; render(); },
     day: function (b) { ui.sheet = { type: 'day', key: b.getAttribute('data-key') }; render(); },
     period: function (b) { ui.sheet = { type: 'period', index: +b.getAttribute('data-index') }; render(); },
@@ -217,8 +264,8 @@
       if (month > 11) { month = 0; year++; }
       ui.calMonth = [year, month]; render();
     },
-    pick: function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ tab: 'today', page: null, sheet: null, who: null, calMonth: null }); },
-    'new': function () { ui.page = null; openEditor(S.newGoal()); },
+    pick: function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ tab: ui.tab === 'goals' ? 'goals' : 'today', page: null, sheet: null, who: null, calMonth: null }); },
+    'new': function () { ui.page = null; ui.sheet = null; openEditor(S.newGoal()); },
     'add-sub': function (b, goal) { ui.page = null; openEditor(S.clone(goal), 'subs'); },
     'edit-cancel': closeEditor,
     'custom-add': function () { document.getElementById('customs').insertAdjacentHTML('beforeend', V.customRow()); },
@@ -228,10 +275,15 @@
       armedDelete = null; deleteGoal(goal);
     },
     theme: function (b) { S.setTheme(b.getAttribute('data-id')); render(); },
-    'rem-add': function (b, goal) { goal.reminders = (goal.reminders || []).concat(['12:00']).sort(); changed(); },
-    'rem-del': function (b, goal) { goal.reminders.splice(+b.getAttribute('data-index'), 1); changed(); },
     ics: function (b, goal) { R.downloadCalendar(goal); },
-    notify: function () { R.askToNotify().then(function (on) { render(); if (!on) toast('Notifications are off. Add to calendar still works.'); }); },
+    'notify-local': function () { R.askPermission().then(function (on) { R.schedule(); render(); if (!on) toast('Notifications are off. Add to calendar still works.'); }); },
+    'push-on': function (b) {
+      b.disabled = true; b.textContent = 'Turning on';
+      D.cloud.enablePush(R.prefs()).then(function () { R.schedule(); toast('Notifications are on'); }, function (e) { toast(e.message || 'Couldn\'t turn on notifications'); }).then(render);
+    },
+    'push-off': function () { D.cloud.disablePush().then(function () { R.schedule(); toast('Notifications are off on this phone'); render(); }); },
+    'quick-reset': function (b, goal) { delete goal.quick; S.save(); ACTIONS.back(); toast('Quick-add buttons reset'); },
+    'moment-close': closeMoment,
     'export': function () { R.saveBackup(); }
   };
   document.addEventListener('click', function (e) {
@@ -241,19 +293,32 @@
     if (b.getAttribute('data-act') !== 'delete') armedDelete = null;
     if (action) action(b, S.current());
   });
+  // The chart: touch or hover shows that day's numbers.
+  ['pointerdown', 'pointermove'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var chart = e.target.closest && e.target.closest('.chart');
+      if (chart && (type === 'pointerdown' || e.pointerType === 'mouse' || e.buttons)) V.chartTip(chart, e.clientX);
+    });
+  });
   // Cards that act as buttons also respond to Enter and Space.
   document.addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') === 'button') { e.preventDefault(); e.target.click(); }
-    if (e.key === 'Escape' && ui.sheet) { ui.sheet = null; render(); }
+    if (e.key === 'Escape' && $moment.innerHTML) closeMoment();
+    else if (e.key === 'Escape' && ui.sheet) { ui.sheet = null; render(); }
   });
 
   document.addEventListener('change', function (e) {
     var el = e.target, act = el.getAttribute('data-change'), goal = S.current();
-    if (act === 'rem-set' && el.value) {
-      // Saved without redrawing, so the time picker keeps its place. The list re-sorts next time the page opens.
-      goal.reminders[+el.getAttribute('data-index')] = el.value;
-      S.save(); R.schedule();
+    var key = el.getAttribute('data-key'), change = {};
+    if (act === 'pref') {
+      if (key === 'morning' || key === 'evening' || key === 'weekly') {
+        var time = el.closest('.pref').querySelector('input[type=time]');
+        change[key] = el.checked ? (time.value || R.lastTimes()[key]) : null;
+      } else change[key] = el.checked;
+      R.setPrefs(change); render();
     }
+    if (act === 'pref-time' && el.value) { change[key] = el.value; R.rememberTime(key, el.value); R.setPrefs(change); }
+    if (act === 'pref-day') R.setPrefs({ weeklyDay: +el.value });
     if (act === 'import' && el.files[0]) restoreBackup(el.files[0]);
   });
   function restoreBackup(file) {
@@ -275,9 +340,11 @@
     setday: function (form, goal) {
       if (!S.canLog(goal)) return;
       var key = form.getAttribute('data-key'), amount = parseFloat(document.getElementById('dayval').value);
+      var was = E.summary(goal, E.localTodayKey());
       setLog(goal, key, amount > 0 ? amount : 0);
       ui.sheet = null;
       changed();
+      celebrate(goal, was);
       toast('Saved ' + F.shortDate(key));
     },
     offrange: function (form, goal, e) {
@@ -292,7 +359,21 @@
       changed();
       toast((off ? 'Took off ' : 'Put back ') + F.plural(to - from + 1, 'day'));
     },
-    editor: function (form) { saveEditor(form); }
+    editor: function (form) { saveEditor(form); },
+    reminder: function (form) {
+      var fd = new FormData(form), date = fd.get('date'), time = fd.get('time');
+      if (!date || !time) return;
+      var id = 'r' + Date.now().toString(36);
+      R.setPrefs({ reminders: R.prefs().reminders.concat([{ id: id, date: date, time: time, note: String(fd.get('note') || '').trim().slice(0, 120) }]) });
+      ui.sheet = null; render();
+      toast(D.cloud.pushOn() || R.permitted() ? 'Reminder set for ' + F.shortDate(date) : 'Reminder saved. Turn on notifications in Settings to get it.');
+    },
+    quick: function (form, goal) {
+      var amounts = new FormData(form).getAll('q').map(parseFloat).filter(function (n) { return n > 0; });
+      if (!amounts.length) { toast('Keep at least one button.'); return; }
+      goal.quick = amounts.slice(0, 4); S.save();
+      ACTIONS.back(); toast('Quick-add buttons saved');
+    }
   };
   document.addEventListener('submit', function (e) {
     var handler = FORMS[e.target.getAttribute('data-form')];

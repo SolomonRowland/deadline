@@ -1,0 +1,7 @@
+# Only the settings Deadline needs. The notify function is called by the schedule with its own secret,
+# not a sign-in, so it skips the usual sign-in check.
+[functions.notify]
+verify_jwt = false
+
+[functions.team-ping]
+verify_jwt = true

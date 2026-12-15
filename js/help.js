@@ -6,20 +6,20 @@
   // Each guide: id, title, a one-line summary, numbered steps, and optional notes underneath.
   var GROUPS = [
     { title: 'Getting started', guides: [
-      { id: 'start', title: 'Set up your first deadline', summary: 'Name it, set the total and pick the dates.',
+      { id: 'start', title: 'Set up a goal', summary: 'Name it, set the total and pick the dates.',
         steps: [
-          'Tap the deadline name at the top of the screen, then New deadline.',
+          'Open the Goals tab and tap Add Goal at the top right.',
           'Give it a name, the total you want to reach and what you\'re counting, such as push-ups, pages or miles.',
           'Pick the start date and the deadline date.',
           'Tick any sub-deadlines you want, such as every week or every month.',
-          'Tap Start. The Today tab now shows your number for today.'
+          'Tap Start at the bottom. The Today tab now shows your number for today.'
         ],
         notes: ['Every field starts empty on purpose. Deadline never guesses a goal for you.',
-          'You can change anything later from Settings, then Edit this deadline. Your logged days are kept.'] },
+          'To change it later, open the goal on the Goals tab and tap Edit at the top right. Your logged days are kept.'] },
       { id: 'log', title: 'Log what you did', summary: 'Add as you go, or fix any day afterwards.',
         steps: [
           'On the Today tab, type a number and tap Add. It adds to what you\'ve already logged today.',
-          'Use the +10, +25, +50 and +100 buttons for quick sets.',
+          'Use the quick buttons for common sets. Change them from the goal\'s page, under Quick-add buttons.',
           'Made a mistake? Tap Undo on the message that appears, or tap Edit today and type the right total.',
           'To fill in an earlier day, open the Calendar tab and tap that day.'
         ],
@@ -44,16 +44,16 @@
           'Targets are rounded up to a whole number so you never finish a hair short.'] },
       { id: 'subs', title: 'Sub-deadlines and checkpoints', summary: 'Smaller finish lines on the way to the big one.',
         steps: [
-          'Open Settings, then Edit this deadline.',
+          'Open the goal on the Goals tab and tap Edit.',
           'Under Sub-deadlines, tick every few days, every week, two weeks, month, quarter, half-year or year. You can tick several.',
           'Under Your own checkpoints, add any date. Enter a total to reach by then if you want the plan to bend toward it, or leave the total empty for an even split.',
-          'Tap Save. Each sub-deadline gets its own progress line on the Today tab. Tap a line to see its days.'
+          'Tap Save at the bottom. Each sub-deadline gets its own progress line on the Today tab. Tap a line to see its days.'
         ],
         notes: ['Weekly periods end the day before your "Weeks start on" day. Monthly, quarterly and yearly ones end on the last day of the calendar period.'] },
       { id: 'short', title: 'Falling short or getting ahead', summary: 'Nothing is lost. The rest of the plan absorbs it.',
         steps: [
           'Miss part of a day and the shortfall is shared across the remaining active days before the nearest checkpoint.',
-          'Prefer to make it up at once? In Edit this deadline, choose "Add it all to my next day".',
+          'Prefer to make it up at once? Edit the goal and choose "Add it all to my next day".',
           'Miss a whole checkpoint and what\'s owed rolls into the next period.',
           'Do extra and it comes off the days ahead.'
         ],
@@ -62,28 +62,36 @@
         steps: [
           'For today, tap Take today off on the Today tab.',
           'For another day, tap it on the Calendar tab, then Take this day off.',
-          'For a stretch, open the Plan tab, choose From and To under Plan days off, and tap Take off.',
-          'For weekdays you never work on it, tick them under Always off in Edit this deadline.'
+          'For a stretch, open the goal on the Goals tab, choose From and To under Plan days off, and tap Take off.',
+          'For weekdays you never work on it, edit the goal and tick them under Always off.'
         ],
         notes: ['A day off moves its share to the other days before the same checkpoint, so the weekly, monthly and final totals still add up.',
           'Days off don\'t break your streak. Anything you log on a day off still counts.'] }
     ] },
-    { title: 'Reminders', guides: [
-      { id: 'remind', title: 'Get reminded every day', summary: 'Calendar reminders ring even when the app is closed.',
+    { title: 'Notifications and reminders', guides: [
+      { id: 'remind', title: 'Get daily and weekly notifications', summary: 'Morning number, evening nudge, Sunday recap.',
         steps: [
-          'Open Settings, then Reminders.',
-          'Tap Add a time and set when you want a nudge. Add as many as you like.',
-          'Tap Add to calendar and open the file. Your phone adds a repeating reminder that runs through the deadline date.',
-          'Optional: tap Turn on app notifications to also see today\'s number while Deadline is open or was used recently.'
+          'Tap the gear at the top right, then Notifications.',
+          'Tap Turn on notifications. On iPhone, add Deadline to your Home Screen first and open it from there.',
+          'Pick what you want: the morning number, the evening nudge, the weekly recap, sub-deadline heads-ups and team activity.',
+          'Set the times. The weekly recap also lets you pick the day.'
         ],
-        notes: ['Changed your times? Delete the old Deadline events from your calendar, then add the new file.',
-          'Calendar reminders skip your Always off weekdays.'] }
+        notes: ['The evening nudge only comes if today isn\'t covered yet, and nothing comes on days off.',
+          'Number on the app icon shows what\'s left today.',
+          'Add to calendar puts your morning and evening times in your phone\'s calendar too, which works even without an account.'] },
+      { id: 'once', title: 'Add a one-time reminder', summary: 'Any date and time, with a note.',
+        steps: [
+          'Open the Calendar tab and tap Add reminder, or tap a day and then Add reminder.',
+          'Pick the date and time and add a note if you like.',
+          'Tap Save. The day shows a small bell, and the reminder is listed under the calendar.',
+          'Tap Calendar next to a reminder to also put it in your phone\'s calendar.'
+        ] }
     ] },
     { title: 'Sharing', guides: [
       { id: 'share', title: 'Invite people to a deadline', summary: 'Do it together or let someone watch.',
         steps: [
-          'Sign in from Settings, then Account.',
-          'Open Settings, then People and sharing.',
+          'Sign in: tap the gear at the top right, then Account.',
+          'Open the goal on the Goals tab, then People and sharing.',
           'Tap Invite to do it with me, or Invite to watch.',
           'Send the link. It works once and lasts 14 days.',
           'When they join, a Team board appears on the Today tab. Tap a name to see that person\'s days.'
@@ -92,7 +100,7 @@
           'Only the owner can change the deadline or remove people.'] },
       { id: 'account', title: 'Share your whole account', summary: 'Let someone see every deadline you own.',
         steps: [
-          'Open Settings, then People and sharing.',
+          'Open any goal on the Goals tab, then People and sharing.',
           'Under Your whole account, tap Invite to my account and send the link.',
           'They can see all your deadlines, including new ones, and can join any of them.'
         ],
@@ -102,15 +110,15 @@
       { id: 'backup', title: 'Back up or move to a new phone', summary: 'Keep a copy of everything you\'ve logged.',
         steps: [
           'Signed in: your deadlines are saved in your account. Sign in on the new phone and they appear.',
-          'Not signed in: open Settings, then Backup, and tap Save backup. Keep the file somewhere safe.',
-          'On the new phone, open Settings, then Backup, tap Restore backup and choose the file.'
+          'Not signed in: tap the gear, then Backup, and tap Save backup. Keep the file somewhere safe.',
+          'On the new phone, tap the gear, then Backup, tap Restore backup and choose the file.'
         ],
         notes: ['Without an account, everything lives on this phone only. Clearing your browser\'s data clears it, so save a backup now and then.'] },
       { id: 'trouble', title: 'Something looks wrong', summary: 'Quick fixes for the common ones.',
         steps: [
-          'Target looks too high: check the Plan tab for days off, and the Calendar tab for missed days being made up.',
+          'Target looks too high: check the goal\'s page for days off, and the Calendar tab for missed days being made up.',
           'Wrong number on a past day: tap that day on the Calendar tab and save the right total.',
-          'Not syncing: check your connection, then tap Sync now under Settings, then Account. Changes made offline are kept and sent later.',
+          'Not syncing: check your connection, then tap the gear, Account, and Sync now. Changes made offline are kept and sent later.',
           'Not seeing the newest version: close Deadline completely and open it again.'
         ] }
     ] }

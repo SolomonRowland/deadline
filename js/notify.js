@@ -1,0 +1,158 @@
+// Deadline notification messages: what to say, and when. No DOM and no network, so the same file runs
+// in the app (notifications while it's open), on the server (push notifications) and in tests.
+//
+// Settings ("prefs"), saved per phone:
+//   morning   'HH:MM' or null   today's number, plus a heads-up when a sub-deadline ends within 2 days
+//   evening   'HH:MM' or null   a nudge only if today isn't covered yet
+//   weekly    'HH:MM' or null   a recap of the last 7 days, on `weeklyDay` (0 = Sunday)
+//   checkpoints  true/false     the sub-deadline heads-up
+//   team      true/false        "Alex just logged 450" on shared deadlines
+//   badge     true/false        what's left today on the app icon
+//   reminders [{ id, date: 'YYYY-MM-DD', time: 'HH:MM', note }]   one-time reminders added on the calendar
+(function (root) {
+  'use strict';
+
+  var DEFAULTS = { morning: '07:00', evening: '19:00', weekly: '19:00', weeklyDay: 0, checkpoints: true, team: true, badge: true, reminders: [] };
+  var WINDOW_MINUTES = 180;   // a message that couldn't go out on time is dropped after 3 hours
+  var CHECKPOINT_DAYS = 2;    // heads-up when a sub-deadline ends within this many days
+
+  function withDefaults(prefs) {
+    var out = {};
+    Object.keys(DEFAULTS).forEach(function (k) { out[k] = prefs && k in prefs ? prefs[k] : DEFAULTS[k]; });
+    out.reminders = Array.isArray(out.reminders) ? out.reminders.slice() : [];
+    return out;
+  }
+
+  // ---------- formatting ----------
+  function num(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function unit(goal) { return goal.unit || 'done'; }
+  function minutesOf(hhmm) { var p = String(hhmm).split(':'); return +p[0] * 60 + +p[1]; }
+
+  // The date, time and weekday right now in a time zone, e.g. 'America/Chicago'.
+  function localNow(timeZone, now) {
+    var parts = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: timeZone || 'UTC', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' })
+      .formatToParts(now || new Date()).forEach(function (p) { parts[p.type] = p.value; });
+    return {
+      key: parts.year + '-' + parts.month + '-' + parts.day,
+      minutes: (+parts.hour % 24) * 60 + +parts.minute,
+      dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday)
+    };
+  }
+  // Due when the set time has passed today (within the window) and it hasn't gone out today yet.
+  function due(time, local, lastKey) {
+    if (!time) return false;
+    var at = minutesOf(time);
+    return local.minutes >= at && local.minutes < at + WINDOW_MINUTES && lastKey !== local.key;
+  }
+
+  // ---------- message text ----------
+  // Sub-deadlines (not the final deadline) ending within two days that still need something.
+  function checkpointLines(E, s) {
+    return s.periods.filter(function (p) {
+      return p.kind !== 'final' && !p.met && p.endDay - s.today <= CHECKPOINT_DAYS;
+    }).map(function (p) {
+      var left = p.endDay - s.today;
+      var name = p.name.replace(/^This /, 'this ');
+      var when = left === 0 ? 'Last day of ' + name : (left === 1 ? '1 day' : left + ' days') + ' left in ' + name;
+      return when + ', ' + num(p.need) + ' to go.';
+    });
+  }
+  function morning(E, goal, s, withCheckpoints) {
+    if (s.status !== 'active' || s.isRest || !(s.todayTarget > 0)) return null;
+    var body = 'Today: ' + num(s.todayTarget) + ' ' + unit(goal) + '. Day ' + s.dayNum + ' of ' + s.totalDays + ', ' + num(s.done) + ' done.';
+    if (withCheckpoints) body += checkpointLines(E, s).map(function (l) { return ' ' + l; }).join('');
+    return { kind: 'morning', title: goal.name || 'Deadline', body: body };
+  }
+  function checkpointsOnly(E, goal, s) {
+    if (s.status !== 'active') return null;
+    var lines = checkpointLines(E, s);
+    return lines.length ? { kind: 'checkpoint', title: goal.name || 'Deadline', body: lines.join(' ') } : null;
+  }
+  function evening(E, goal, s) {
+    if (s.status !== 'active' || s.isRest || !(s.todayLeft > 0)) return null;
+    return { kind: 'evening', title: goal.name || 'Deadline',
+      body: num(s.todayLeft) + ' left to stay on pace today. ' + num(s.doneToday) + ' of ' + num(s.todayTarget) + ' done.' };
+  }
+  // The last 7 days (today included) and what the next 7 ask for.
+  function weekly(E, goal, s) {
+    var p = s.plan;
+    if (s.today < p.start + 1 || s.today > p.end + 7) return null;
+    var from = Math.max(p.start, s.today - 6), to = Math.min(s.today, p.end);
+    var done = E.doneThrough(p, to) - E.doneThrough(p, from - 1);
+    var planned = E.paceThrough(p, to) - E.paceThrough(p, from - 1);
+    var best = 0;
+    for (var d = from; d <= to; d++) best = Math.max(best, +(goal.logs || {})[E.dayToKey(d)] || 0);
+    var next = 0;
+    for (d = s.today + 1; d <= Math.min(s.today + 7, p.end); d++) next += s.targets[d] || 0;
+    var body = 'This week: ' + num(done) + ' of ' + num(planned) + ' ' + unit(goal) + '.';
+    if (s.stats.streak > 1) body += ' Streak: ' + s.stats.streak + ' days.';
+    if (best > 0) body += ' Best day: ' + num(best) + '.';
+    body += s.today < p.end ? ' Next week: ' + num(next) + '.' : ' The deadline has passed: ' + num(s.done) + ' of ' + num(s.target) + ' in all.';
+    return { kind: 'weekly', title: (goal.name || 'Deadline') + ': your week', body: body };
+  }
+
+  // Everything due right now for one phone.
+  //   goals     the deadlines this person takes part in, with their own logs and days off
+  //   prefs     the phone's settings
+  //   lastSent  { morning: 'YYYY-MM-DD', evening: ..., weekly: ... } from earlier runs
+  //   local     localNow(timeZone)
+  // Returns { messages, lastSent, badge }.
+  function due_messages(E, goals, prefs, lastSent, local) {
+    prefs = withDefaults(prefs);
+    lastSent = Object.assign({}, lastSent || {});
+    var messages = [], badge = 0;
+    var summaries = goals.map(function (g) { return { goal: g, s: E.summary(g, local.key) }; });
+    summaries.forEach(function (x) { if (x.s.status === 'active' && !x.s.isRest) badge += x.s.todayLeft; });
+
+    function run(kind, time, build, onDay) {
+      if (onDay === false || !due(time, local, lastSent[kind])) return;
+      lastSent[kind] = local.key;
+      summaries.forEach(function (x) { var m = build(x.goal, x.s); if (m) { m.goalId = x.goal.id; messages.push(m); } });
+    }
+    run('morning', prefs.morning, function (g, s) { return morning(E, g, s, prefs.checkpoints); });
+    if (!prefs.morning && prefs.checkpoints) run('checkpoint', '07:00', function (g, s) { return checkpointsOnly(E, g, s); });
+    run('evening', prefs.evening, function (g, s) { return evening(E, g, s); });
+    run('weekly', prefs.weekly, function (g, s) { return weekly(E, g, s); }, local.dow === +prefs.weeklyDay);
+    // One-time reminders from the calendar.
+    prefs.reminders.forEach(function (r) {
+      var key = 'r:' + r.id;
+      if (r.date !== local.key || !due(r.time, local, lastSent[key])) return;
+      lastSent[key] = local.key;
+      var live = summaries.filter(function (x) { return x.s.status === 'active' && !x.s.isRest && x.s.todayLeft > 0; })[0];
+      messages.push({ kind: 'reminder', goalId: r.id, title: r.note ? 'Reminder' : (live ? live.goal.name || 'Deadline' : 'Deadline'),
+        body: (r.note ? (/[.!?]$/.test(r.note) ? r.note : r.note + '.') : 'Your reminder from Deadline.') + (live ? ' ' + num(live.s.todayLeft) + ' ' + unit(live.goal) + ' left today.' : '') });
+    });
+    // Forget reminders that have passed.
+    Object.keys(lastSent).forEach(function (k) { if (k.indexOf('r:') === 0 && lastSent[k] < local.key) delete lastSent[k]; });
+    messages.forEach(function (m) { m.badge = prefs.badge ? Math.round(badge) : 0; m.tag = 'deadline-' + m.kind + '-' + m.goalId; });
+    return { messages: messages, lastSent: lastSent, badge: prefs.badge ? Math.round(badge) : 0 };
+  }
+
+  // "Alex just logged 450 push-ups." for teammates.
+  function teamPing(goal, actorName, amount, doneToday) {
+    return {
+      kind: 'team', title: goal.name || 'Deadline', tag: 'deadline-team-' + goal.id,
+      body: (actorName || 'A teammate') + ' just logged ' + num(amount) + ' ' + unit(goal) + (doneToday > amount ? ', ' + num(doneToday) + ' today.' : '.')
+    };
+  }
+
+  // The same deadline shape the app uses, from database rows.
+  function goalFromRows(row, member, logs) {
+    var byDay = {};
+    (logs || []).forEach(function (l) { byDay[l.day] = +l.amount; });
+    return {
+      id: row.id, name: row.name, unit: row.unit, target: +row.target, start: row.start_date, end: row.end_date,
+      cadences: row.cadences || [], weekStart: row.week_start, custom: row.custom || [], offDays: row.off_days || [],
+      catchUp: row.catch_up, logs: byDay, restDays: (member && member.rest_days) || {}
+    };
+  }
+
+  var api = {
+    DEFAULTS: DEFAULTS, withDefaults: withDefaults, localNow: localNow, due: due,
+    morning: morning, evening: evening, weekly: weekly, checkpointLines: checkpointLines,
+    messages: due_messages, teamPing: teamPing, goalFromRows: goalFromRows
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.DeadlineNotify = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

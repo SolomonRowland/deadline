@@ -87,3 +87,18 @@ delete from account_shares;
 select pg_temp.expect((select count(*) from deadlines where name = 'Miles') = 0, 'leaving the account removes access to deadlines not joined');
 select pg_temp.expect((select count(*) from deadlines where name = '100K') = 1, 'but keeps deadlines joined');
 \echo ALL RLS TESTS PASSED
+
+-- ---------- push subscriptions ----------
+set role authenticated;
+select pg_temp.as_user('a');
+insert into public.push_subscriptions (endpoint, p256dh, auth, time_zone) values ('https://push.example/a', 'k', 'a', 'America/Chicago');
+select pg_temp.expect((select count(*) from public.push_subscriptions) = 1, 'you can save and see your own push subscription');
+select pg_temp.as_user('b');
+select pg_temp.expect((select count(*) from public.push_subscriptions) = 0, 'push subscriptions are private');
+do $$ begin
+  insert into public.push_subscriptions (endpoint, user_id, p256dh, auth) values ('https://push.example/b', '00000000-0000-0000-0000-00000000000a', 'k', 'a');
+  raise exception 'FAIL: saved a subscription for someone else';
+exception when insufficient_privilege or check_violation then raise notice 'ok: cannot save a subscription for someone else';
+end $$;
+reset role;
+select 'ALL PUSH TESTS PASSED';

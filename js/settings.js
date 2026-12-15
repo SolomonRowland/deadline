@@ -3,7 +3,7 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.0';
+  var APP_VERSION = '2.1';
 
   function row(page, iconName, title, subtitle) {
     return '<button class="set-row" data-act="page" data-page="' + page + '"><span class="set-icon">' + V.icon(iconName) + '</span>' +
@@ -14,14 +14,13 @@
 
   // ---------- the Settings list ----------
   function list(goal) {
-    var count = S.state.goals.length, reminders = (goal.reminders || []).length;
-    var deadlineRows = [row('deadlines', 'list', 'Your deadlines', count === 1 ? '1 deadline' : count + ' deadlines')];
-    if (S.canEdit(goal)) deadlineRows.push(row('edit', 'edit', 'Edit this deadline', 'Total, dates, sub-deadlines, days off'));
+    var deadlineRows = [];
     deadlineRows.push(row('people', 'people', 'People and sharing', D.cloud.peopleLine(goal)));
-    deadlineRows.push(row('reminders', 'bell', 'Reminders', reminders ? F.plural(reminders, 'time') + ' set' : 'None set'));
+    if (S.canLog(goal)) deadlineRows.push(row('quick', 'plus', 'Quick-add buttons', quickButtons(goal).map(function (n) { return '+' + F.num(n); }).join('  ')));
     return '<h1 class="page-title">Settings</h1>' +
-      group(esc(goal.name || 'This deadline'), deadlineRows) +
+      group(esc(goal.name || 'This goal'), deadlineRows) +
       group('Preferences', [
+        row('notifications', 'bell', 'Notifications', notifyLine()),
         row('account', 'user', 'Account', D.cloud.statusLine()),
         row('appearance', 'look', 'Appearance', themeName()),
         row('backup', 'save', 'Backup', D.cloud.user ? 'Saved in your account' : 'Save or restore a copy')
@@ -33,31 +32,74 @@
   }
 
   // ---------- pages ----------
-  var TITLES = { deadlines: 'Your deadlines', people: 'People and sharing', reminders: 'Reminders', account: 'Account',
+  var TITLES = { people: 'People and sharing', notifications: 'Notifications', quick: 'Quick-add buttons', account: 'Account',
     appearance: 'Appearance', backup: 'Backup', help: 'Help Center', about: 'About' };
 
-  function deadlinesPage(goal) {
-    var todayKey = D.engine.localTodayKey();
-    return '<section class="rows">' + S.state.goals.map(function (g) {
-      var s = D.engine.summary(g, todayKey), theirs = S.shared(g) && g.ownerId !== S.me();
-      return '<button class="set-row' + (g.id === goal.id ? ' cur' : '') + '" data-act="pick" data-id="' + esc(g.id) + '"><span class="set-text"><b>' + esc(g.name || 'Untitled') + '</b>' +
-        '<span>' + F.num(s.done) + ' of ' + F.num(s.target) + ' ' + esc(F.unit(g)) + ' · by ' + esc(F.shortDate(g.end)) + (theirs ? ' · ' + esc(D.cloud.nameOf(g.ownerId)) + '\'s' : '') + '</span>' +
-        V.bar(s.percent, s.percent >= 100) + '</span><span class="set-value">' + F.num(s.percent, 0) + '%</span></button>';
-    }).join('') + '</section><div class="btns"><button class="primary" data-act="new">New deadline</button></div>';
+  // ---------- quick-add buttons ----------
+  var DEFAULT_QUICK = [10, 25, 50, 100];
+  function quickButtons(goal) { return goal.quick && goal.quick.length ? goal.quick : DEFAULT_QUICK; }
+  function quickPage(goal) {
+    var now = quickButtons(goal);
+    return '<form class="card form" data-form="quick"><h2>Buttons on the Today tab</h2>' +
+      '<p class="muted small">Up to four amounts you add often. Leave a box empty to drop that button.</p><div class="quick-edit">' +
+      [0, 1, 2, 3].map(function (i) {
+        return '<label>Button ' + (i + 1) + '<input name="q" type="number" inputmode="decimal" min="0" step="any" value="' + (now[i] == null ? '' : now[i]) + '"></label>';
+      }).join('') + '</div><div class="btns"><button class="primary" type="submit">Save</button>' +
+      '<button class="ghost" type="button" data-act="quick-reset">Reset</button></div></form>';
   }
 
-  function remindersPage(goal) {
-    var times = goal.reminders || [];
-    return '<section class="card"><h2>Reminder times</h2><p class="muted small">When do you want a nudge for ' + esc(goal.name || 'this deadline') + '?</p>' +
-      (times.length ? '<ul class="list">' + times.map(function (time, index) {
-        return '<li class="rem"><input type="time" value="' + esc(time) + '" data-change="rem-set" data-index="' + index + '" aria-label="Reminder time">' +
-          '<button class="link danger" data-act="rem-del" data-index="' + index + '">Remove</button></li>';
-      }).join('') + '</ul>' : '<p class="muted">No times yet.</p>') +
-      '<div class="btns"><button class="ghost" data-act="rem-add">Add a time</button></div></section>' +
-      '<section class="card"><h2>Phone calendar</h2><p class="muted small">Adds a repeating reminder to your phone\'s calendar through the deadline date. These ring even when Deadline is closed, so they are the dependable ones.</p>' +
-      '<div class="btns"><button class="primary" data-act="ics"' + (times.length ? '' : ' disabled') + '>Add to calendar</button></div></section>' +
-      '<section class="card"><h2>App notifications</h2><p class="muted small">Shows today\'s number at your reminder times, while Deadline is open or was used recently.</p>' +
-      '<div class="btns"><button class="ghost" data-act="notify"' + (D.reminders.notifyOn() ? ' disabled' : '') + '>' + D.reminders.notifyLabel() + '</button></div></section>';
+  // ---------- notifications ----------
+  var R = D.reminders;
+  function notifyLine() {
+    if (D.cloud.pushOn()) return 'On';
+    if (R.permitted()) return 'While the app is open';
+    return 'Off';
+  }
+  function pushCard() {
+    var h = '<section class="card"><h2>Push notifications</h2>';
+    if (D.cloud.pushOn()) {
+      return h + '<p><b class="good-t">On for this phone.</b> They arrive even when Deadline is closed.</p>' +
+        '<div class="btns"><button class="ghost" data-act="push-off">Turn off on this phone</button></div></section>';
+    }
+    if (!D.cloud.pushReady() && !D.cloud.enabled) {
+      return h + '<p class="muted">Notifications that arrive with the app closed need accounts, which aren\'t switched on yet. ' +
+        'For now Deadline can notify you while it\'s open or was just used, and calendar reminders below always work.</p>' +
+        (R.permitted() ? '<p class="good-t small">Allowed on this phone.</p>' : '<div class="btns"><button class="ghost" data-act="notify-local"' + (R.supported() ? '' : ' disabled') + '>Allow notifications</button></div>') + '</section>';
+    }
+    if (!D.cloud.user) return h + '<p class="muted">Sign in to get notifications when Deadline is closed.</p><div class="btns"><button class="primary" data-cloud="signin">Sign in</button></div></section>';
+    if (R.isIos() && !R.installed()) {
+      return h + '<p class="muted">On iPhone, notifications work once Deadline is on your Home Screen.</p><ol class="steps">' +
+        '<li>Tap the Share button in Safari.</li><li>Tap Add to Home Screen.</li><li>Open Deadline from the new icon and come back here.</li></ol></section>';
+    }
+    if (R.blocked()) return h + '<p class="muted">Notifications are blocked for Deadline. Allow them in your phone\'s Settings, then come back here.</p></section>';
+    if (!D.cloud.pushReady()) return h + '<p class="muted">This browser can\'t receive push notifications.</p></section>';
+    return h + '<p class="muted">Get today\'s number in the morning and a nudge in the evening, even with the app closed.</p>' +
+      '<div class="btns"><button class="primary" data-act="push-on">Turn on notifications</button></div></section>';
+  }
+  function toggle(key, on, title, note, extra) {
+    return '<div class="pref"><label class="check"><input type="checkbox" data-change="pref" data-key="' + key + '"' + (on ? ' checked' : '') + '>' +
+      '<span><b>' + title + '</b><span class="muted small">' + note + '</span></span></label>' + (extra || '') + '</div>';
+  }
+  function timeBox(key, value) {
+    return '<input type="time" class="pref-time" data-change="pref-time" data-key="' + key + '" value="' + (value || '') + '" aria-label="Time"' + (value ? '' : ' disabled') + '>';
+  }
+  function notificationsPage(goal) {
+    var p = R.prefs(), lastTimes = R.lastTimes();
+    var s = D.engine.summary(S.viewedGoal(goal), D.engine.localTodayKey());
+    var example = window.DeadlineNotify.morning(D.engine, goal, s, p.checkpoints);
+    var days = F.DOW.map(function (name, i) { return '<option value="' + i + '"' + (+p.weeklyDay === i ? ' selected' : '') + '>' + name + '</option>'; }).join('');
+    return pushCard() +
+      '<section class="card prefs"><h2>What to send</h2>' +
+      toggle('morning', !!p.morning, 'Morning number', 'Today\'s target, and a heads-up when a sub-deadline ends within 2 days.', timeBox('morning', p.morning || lastTimes.morning)) +
+      toggle('evening', !!p.evening, 'Evening nudge', 'Only if today isn\'t covered yet. Quiet on days off.', timeBox('evening', p.evening || lastTimes.evening)) +
+      toggle('weekly', !!p.weekly, 'Weekly recap', 'Done against planned, streak, best day and next week\'s number.',
+        '<div class="pref-row"><select data-change="pref-day" aria-label="Day"' + (p.weekly ? '' : ' disabled') + '>' + days + '</select>' + timeBox('weekly', p.weekly || lastTimes.weekly) + '</div>') +
+      toggle('checkpoints', p.checkpoints, 'Sub-deadline heads-up', '"2 days left in Q1, 1,200 to go."') +
+      toggle('team', p.team, 'Team activity', 'When someone on a shared deadline logs.') +
+      toggle('badge', p.badge, 'Number on the app icon', 'What\'s left today.') +
+      (example ? '<p class="example"><span class="muted small">This morning\'s would read</span><br>' + F.esc(example.body) + '</p>' : '') + '</section>' +
+      '<section class="card"><h2>Phone calendar</h2><p class="muted small">Adds repeating reminders at your morning and evening times to your phone\'s calendar, through the deadline date. They ring even without an account.</p>' +
+      '<div class="btns"><button class="ghost" data-act="ics"' + (p.morning || p.evening ? '' : ' disabled') + '>Add to calendar</button></div></section>';
   }
 
   function appearancePage() {
@@ -89,19 +131,20 @@
   // One Settings page with its back button. `goal` is the deadline on screen.
   function page(goal) {
     var name = S.ui.page, inGuide = name === 'help' && S.ui.guide;
-    var body = name === 'deadlines' ? deadlinesPage(goal)
-      : name === 'people' ? D.cloud.peoplePage(goal)
-      : name === 'reminders' ? remindersPage(goal)
+    var body = name === 'people' ? D.cloud.peoplePage(goal)
+      : name === 'notifications' ? notificationsPage(goal)
+      : name === 'quick' ? quickPage(goal)
       : name === 'account' ? D.cloud.accountPage()
       : name === 'appearance' ? appearancePage()
       : name === 'backup' ? backupPage()
       : name === 'help' ? (inGuide ? D.help.guide(S.ui.guide) : D.help.list())
       : aboutPage();
-    return '<div class="page-head"><button class="back" data-act="back">' + V.icon('back') + '<span>' + (inGuide ? 'Help Center' : 'Settings') + '</span></button>' +
+    var backTo = inGuide ? 'Help Center' : S.ui.pageFrom === 'goals' ? 'Goal' : 'Settings';
+    return '<div class="page-head"><button class="back" data-act="back">' + V.icon('back') + '<span>' + backTo + '</span></button>' +
       (inGuide ? '' : '<h1 class="page-title">' + TITLES[name] + '</h1>') + '</div>' + body;
   }
 
   function render(goal) { return S.ui.page && TITLES[S.ui.page] ? page(goal) : list(goal); }
 
-  D.settings = { render: render, APP_VERSION: APP_VERSION };
+  D.settings = { render: render, APP_VERSION: APP_VERSION, quickButtons: quickButtons, DEFAULT_QUICK: DEFAULT_QUICK };
 })();

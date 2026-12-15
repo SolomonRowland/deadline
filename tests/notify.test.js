@@ -1,0 +1,153 @@
+// Notification messages and the two server jobs, with a fake database.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const E = require('../js/engine.js');
+const N = require('../js/notify.js');
+const Server = require('../supabase/functions/_shared/run.js');
+
+const TZ = 'America/Chicago';
+const at = (iso) => N.localNow(TZ, new Date(iso));
+function goal(extra) {
+  return Object.assign({ id: 'g1', name: '100K', unit: 'push-ups', target: 100000, start: '2027-01-01', end: '2027-12-31',
+    cadences: [{ type: 'weekly' }], weekStart: 1, custom: [], offDays: [], catchUp: 'spread', logs: {}, restDays: {} }, extra);
+}
+const kinds = (out) => out.messages.map((m) => m.kind);
+
+test('local time follows the time zone', () => {
+  assert.deepStrictEqual(at('2027-01-08T13:05:00Z'), { key: '2027-01-08', minutes: 7 * 60 + 5, dow: 5 });
+  assert.strictEqual(at('2027-01-09T01:30:00Z').key, '2027-01-08');   // 7:30 PM the evening before in Chicago
+});
+
+test('morning message gives today\'s number once per day', () => {
+  const g = goal({ logs: { '2027-01-01': 300 } });
+  const first = N.messages(E, [g], {}, {}, at('2027-01-04T13:05:00Z'));
+  assert.deepStrictEqual(kinds(first), ['morning']);
+  assert.match(first.messages[0].body, /^Today: [\d,]+ push-ups\. Day 4 of 365/);
+  const again = N.messages(E, [g], {}, first.lastSent, at('2027-01-04T13:20:00Z'));
+  assert.deepStrictEqual(kinds(again), []);
+  assert.deepStrictEqual(kinds(N.messages(E, [g], {}, {}, at('2027-01-04T12:55:00Z'))), [], 'not before the set time');
+  assert.deepStrictEqual(kinds(N.messages(E, [g], {}, {}, at('2027-01-04T17:30:00Z'))), [], 'dropped after 3 hours');
+});
+
+test('morning adds a heads-up when a sub-deadline ends within 2 days', () => {
+  const out = N.messages(E, [goal()], {}, {}, at('2027-01-08T13:05:00Z'));   // Friday, week ends Sunday
+  assert.match(out.messages[0].body, /2 days left in this week, [\d,]+ to go\./);
+  const off = N.messages(E, [goal()], { checkpoints: false }, {}, at('2027-01-08T13:05:00Z'));
+  assert.doesNotMatch(off.messages[0].body, /left in/);
+  const alone = N.messages(E, [goal()], { morning: null }, {}, at('2027-01-08T13:05:00Z'));
+  assert.deepStrictEqual(kinds(alone), ['checkpoint'], 'heads-up still comes with the morning message off');
+});
+
+test('evening nudge only when today is short', () => {
+  const evening = at('2027-01-05T01:10:00Z');   // Jan 4, 7:10 PM
+  const short = N.messages(E, [goal({ logs: { '2027-01-04': 100 } })], {}, { morning: '2027-01-04' }, evening);
+  assert.deepStrictEqual(kinds(short), ['evening']);
+  assert.match(short.messages[0].body, /left to stay on pace today\. 100 of/);
+  const s = E.summary(goal(), '2027-01-04');
+  const covered = N.messages(E, [goal({ logs: { '2027-01-04': s.todayTarget } })], {}, { morning: '2027-01-04' }, evening);
+  assert.deepStrictEqual(kinds(covered), []);
+  const rest = N.messages(E, [goal({ restDays: { '2027-01-04': true } })], {}, { morning: '2027-01-04' }, evening);
+  assert.deepStrictEqual(kinds(rest), [], 'quiet on a day off');
+});
+
+test('weekly recap on the chosen day', () => {
+  const logs = {}; for (let d = 1; d <= 10; d++) logs['2027-01-' + String(d).padStart(2, '0')] = 300;
+  logs['2027-01-07'] = 520;
+  const sunday = at('2027-01-11T01:10:00Z');   // Sunday Jan 10, 7:10 PM
+  const out = N.messages(E, [goal({ logs })], { evening: null }, {}, sunday);
+  assert.deepStrictEqual(kinds(out), ['weekly']);
+  assert.match(out.messages[0].body, /^This week: 2,320 of [\d,]+ push-ups\. Streak: \d+ days\. Best day: 520\. Next week: [\d,]+\.$/);
+  assert.deepStrictEqual(kinds(N.messages(E, [goal({ logs })], { evening: null }, {}, at('2027-01-10T01:10:00Z'))), [], 'not on Saturday');
+  assert.deepStrictEqual(kinds(N.messages(E, [goal({ logs })], { evening: null, weeklyDay: 6 }, {}, at('2027-01-10T01:10:00Z'))), ['weekly']);
+});
+
+test('nothing for deadlines that have not started or are long over', () => {
+  assert.deepStrictEqual(kinds(N.messages(E, [goal({ start: '2027-03-01' })], {}, {}, at('2027-01-04T13:05:00Z'))), []);
+  assert.deepStrictEqual(kinds(N.messages(E, [goal({ end: '2027-01-02' })], {}, {}, at('2027-03-04T13:05:00Z'))), []);
+});
+
+test('badge is what is left today across deadlines', () => {
+  const a = goal(), b = goal({ id: 'g2', target: 3650, cadences: [] });
+  const out = N.messages(E, [a, b], {}, {}, at('2027-01-04T13:05:00Z'));
+  const left = Math.round(E.summary(a, '2027-01-04').todayLeft + E.summary(b, '2027-01-04').todayLeft);
+  assert.strictEqual(out.badge, left);
+  assert.ok(out.messages.every((m) => m.badge === left));
+  assert.strictEqual(N.messages(E, [a], { badge: false }, {}, at('2027-01-04T13:05:00Z')).badge, 0);
+});
+
+test('one-time reminders go out once, on their date', () => {
+  const prefs = { morning: null, evening: null, weekly: null, reminders: [{ id: 'r1', date: '2027-01-04', time: '18:00', note: 'Push-ups before dinner' }] };
+  const before = N.messages(E, [goal()], prefs, {}, at('2027-01-04T23:59:00Z'));
+  assert.deepStrictEqual(kinds(before), []);
+  const now = N.messages(E, [goal()], prefs, {}, at('2027-01-05T00:05:00Z'));
+  assert.deepStrictEqual(kinds(now), ['reminder']);
+  assert.match(now.messages[0].body, /^Push-ups before dinner\. [\d,]+ push-ups left today\.$/);
+  assert.deepStrictEqual(kinds(N.messages(E, [goal()], prefs, now.lastSent, at('2027-01-05T00:20:00Z'))), []);
+  assert.deepStrictEqual(kinds(N.messages(E, [goal()], prefs, {}, at('2027-01-06T00:05:00Z'))), [], 'not on another day');
+  const later = N.messages(E, [goal()], prefs, now.lastSent, at('2027-01-06T13:05:00Z'));
+  assert.ok(!('r:r1' in later.lastSent), 'old reminder keys are cleaned up');
+});
+
+test('team ping text', () => {
+  assert.strictEqual(N.teamPing(goal(), 'Alex', 450, 450).body, 'Alex just logged 450 push-ups.');
+  assert.strictEqual(N.teamPing(goal(), 'Alex', 50, 500).body, 'Alex just logged 50 push-ups, 500 today.');
+});
+
+// ---------- server jobs ----------
+function fakeDb(state) {
+  return {
+    saved: {}, forgotten: [],
+    subscriptions: async () => state.subs,
+    subscriptionsFor: async (ids) => state.subs.filter((s) => ids.includes(s.user_id)),
+    goalsFor: async (uid) => state.goals[uid] || [],
+    member: async (d, u) => state.members.find((m) => m.deadline_id === d && m.user_id === u) || null,
+    deadline: async (id) => state.rows[id],
+    members: async (d) => state.members.filter((m) => m.deadline_id === d),
+    loggedOn: async () => 500,
+    nameOf: async (u) => ({ alex: 'Alex', sam: 'Sam' })[u],
+    saveLastSent: async function (e, l) { this.saved[e] = l; },
+    forget: async function (e) { this.forgotten.push(e); }
+  };
+}
+
+test('notify job sends what is due, remembers it, and forgets expired phones', async () => {
+  const state = {
+    subs: [
+      { endpoint: 'p1', user_id: 'sam', time_zone: TZ, prefs: {}, last_sent: {} },
+      { endpoint: 'p2', user_id: 'sam', time_zone: TZ, prefs: {}, last_sent: { morning: '2027-01-04' } },
+      { endpoint: 'p3', user_id: 'alex', time_zone: TZ, prefs: {}, last_sent: {} }
+    ],
+    goals: { sam: [goal()], alex: [goal()] }
+  };
+  const db = fakeDb(state), sent = [];
+  const send = async (sub, m) => { sent.push([sub.endpoint, m.kind]); return sub.endpoint === 'p3' ? 'gone' : 'sent'; };
+  const report = await Server.notifyAll(E, N, db, send, new Date('2027-01-04T13:05:00Z'));
+  assert.deepStrictEqual(sent, [['p1', 'morning'], ['p3', 'morning']]);
+  assert.deepStrictEqual(report, { phones: 3, sent: 1, gone: 1, failed: 0 });
+  assert.deepStrictEqual(Object.keys(db.saved), ['p1']);
+  assert.deepStrictEqual(db.forgotten, ['p3']);
+});
+
+test('team ping goes to teammates who want it, never the person logging', async () => {
+  const state = {
+    rows: { d1: { id: 'd1', name: '100K', unit: 'push-ups', target: 100000, start_date: '2027-01-01', end_date: '2027-12-31' } },
+    members: [{ deadline_id: 'd1', user_id: 'sam', role: 'owner' }, { deadline_id: 'd1', user_id: 'alex', role: 'participant' },
+      { deadline_id: 'd1', user_id: 'jo', role: 'viewer' }],
+    subs: [{ endpoint: 's', user_id: 'sam', prefs: {} }, { endpoint: 'a', user_id: 'alex', prefs: {} }, { endpoint: 'j', user_id: 'jo', prefs: { team: false } }]
+  };
+  const sent = [];
+  const out = await Server.teamPing(E, N, fakeDb(state), async (s, m) => { sent.push([s.endpoint, m.body]); return 'sent'; }, 'alex', 'd1', 450, '2027-01-04');
+  assert.deepStrictEqual(out, { status: 200, sent: 1 });
+  assert.deepStrictEqual(sent, [['s', 'Alex just logged 450 push-ups, 500 today.']]);
+  assert.strictEqual((await Server.teamPing(E, N, fakeDb(state), async () => 'sent', 'jo', 'd1', 10)).status, 403, 'watchers cannot ping');
+  assert.strictEqual((await Server.teamPing(E, N, fakeDb(state), async () => 'sent', 'zed', 'd1', 10)).status, 403, 'strangers cannot ping');
+});
+
+test('the built server functions are up to date', () => {
+  const { execFileSync } = require('child_process');
+  const before = ['notify', 'team-ping'].map((n) => fs.readFileSync(`${__dirname}/../supabase/functions/${n}/index.ts`, 'utf8'));
+  execFileSync('python3', [`${__dirname}/../tools/build_functions.py`]);
+  const after = ['notify', 'team-ping'].map((n) => fs.readFileSync(`${__dirname}/../supabase/functions/${n}/index.ts`, 'utf8'));
+  assert.deepStrictEqual(after, before, 'run python3 tools/build_functions.py and commit the result');
+});

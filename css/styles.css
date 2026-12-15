@@ -4,6 +4,11 @@
    3. Background smoke and lasers       7. Plan            11. Sharing
    4. Frame, cards, buttons, fields     8. Deadline form   12. Small screens, reduced motion */
 
+/* Chakra Petch (SIL Open Font License), bundled so text never shifts while a font downloads. */
+@font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 500; font-display: swap; src: url(../fonts/chakra-petch-500.woff2) format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 600; font-display: swap; src: url(../fonts/chakra-petch-600.woff2) format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 700; font-display: swap; src: url(../fonts/chakra-petch-700.woff2) format("woff2"); }
+
 /* ---------- 1. Looks ---------- */
 :root {
   --r: 6px;
@@ -13,7 +18,7 @@
 }
 /* Black: the default. */
 :root, html[data-theme=black] {
-  --bg: #060608; --card: rgba(14, 14, 18, .74); --surface: rgba(255, 255, 255, .045); --sheet: #0C0C10; --chrome: rgba(6, 6, 8, .8);
+  --bg: #060608; --card: rgba(14, 14, 18, .84); --surface: rgba(255, 255, 255, .045); --sheet: #0C0C10; --chrome: rgba(6, 6, 8, .8);
   --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .25);
   --text: #F4F4F6; --muted: #C9CCD3;
   --laser: #FF2A3A; --laser-text: #FF4D5A; --laser-faint: rgba(255, 42, 58, .13); --laser-edge: rgba(255, 42, 58, .3);
@@ -27,14 +32,14 @@
 }
 /* Graphite: the same look on a softer dark grey. */
 html[data-theme=dim] {
-  --bg: #22242B; --card: rgba(46, 49, 58, .84); --surface: rgba(255, 255, 255, .07); --sheet: #2A2D35; --chrome: rgba(34, 36, 43, .88);
+  --bg: #22242B; --card: rgba(46, 49, 58, .9); --surface: rgba(255, 255, 255, .07); --sheet: #2A2D35; --chrome: rgba(34, 36, 43, .88);
   --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .3);
   --muted: #D2D5DC; --rest: #565A66; --toast: #3D414D;
   --glow: rgba(255, 42, 58, .5); --smoke: .22; --ribbon: .4;
 }
 /* White: white background, black smoke, red lines, black accents. */
 html[data-theme=light] {
-  --bg: #FFFFFF; --card: rgba(255, 255, 255, .84); --surface: rgba(10, 10, 14, .045); --sheet: #FFFFFF; --chrome: rgba(255, 255, 255, .88);
+  --bg: #FFFFFF; --card: rgba(255, 255, 255, .9); --surface: rgba(10, 10, 14, .045); --sheet: #FFFFFF; --chrome: rgba(255, 255, 255, .88);
   --line: rgba(10, 10, 14, .14); --line-strong: rgba(10, 10, 14, .45);
   --text: #0B0B0D; --muted: #4B4E57;
   --laser: #E3111F; --laser-text: #CF0F1C; --laser-faint: rgba(227, 17, 31, .16); --laser-edge: rgba(227, 17, 31, .45);
@@ -67,7 +72,7 @@ p { margin: .5em 0; }
 /* Sized to the tallest the screen gets, so it doesn't stretch when Safari's toolbar hides while scrolling. */
 .fx { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; z-index: 0; pointer-events: none; overflow: hidden; }
 .fx svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.smoke { opacity: var(--smoke); filter: var(--smoke-filter); }
+.smoke { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--smoke); filter: var(--smoke-filter); }
 /* The smoke and lasers are frozen in place: no movement, nothing for the phone to redraw. */
 .lasers path { fill: none; stroke: var(--laser); stroke-width: 1.6; stroke-linecap: round; }
 .lasers .thin { stroke-width: .7; opacity: .55; }
@@ -105,7 +110,7 @@ p { margin: .5em 0; }
 .mark-tip { fill: var(--tip); }
 .mark-d { fill: var(--text); stroke: var(--text); stroke-width: 3; font-family: var(--head); font-weight: 700; }
 
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
 .card.soft { border-style: dashed; }
 .card-head, .cal-head, .cp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pill { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--surface); color: var(--muted); white-space: nowrap; }
@@ -256,7 +261,7 @@ fieldset p { margin: 0; }
 .back { display: flex; align-items: center; gap: 2px; background: none; border: 0; padding: 6px 6px 6px 0; color: var(--laser-text); font-weight: 600; }
 .back .icon { width: 20px; height: 20px; }
 h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding: 10px 6px 0; }
-.rows { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); overflow: hidden; }
+.rows { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 .set-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); padding: 13px 12px 13px 14px; text-align: left; }
 .set-row:first-child { border-top: 0; }
 .set-row:active { background: var(--surface); }
@@ -291,7 +296,7 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
 .rem input { flex: 1; }
 
 /* ---------- 11. Sharing ---------- */
-.viewing { position: sticky; top: calc(var(--safe-t) + 96px); z-index: 4; margin: 8px 14px 0; padding: 8px 12px; background: var(--chrome); border: 1px solid var(--laser-edge); border-radius: var(--r); font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.viewing { position: sticky; top: calc(var(--safe-t) + 96px); z-index: 4; margin: 8px 14px 0; padding: 8px 12px; background: var(--chrome); border: 1px solid var(--laser-edge); border-radius: var(--r); font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .mate { display: block; width: 100%; background: none; border: 0; padding: 0; text-align: left; }
 .mate-row { display: flex; justify-content: space-between; gap: 10px; }
 .mate-row .n { font: 700 18px var(--head); }
@@ -312,3 +317,72 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
   .sheet { animation: none; }
   .bar i, #rail i, .ring-fg { transition: none; }
 }
+
+/* ---------- 13. Header gear, Goals, editor bar, reminders, notifications, chart, moments ---------- */
+.top-row { display: flex; align-items: center; justify-content: space-between; }
+.top-row .brand { margin-bottom: 6px; }
+.gear { background: none; border: 0; padding: 4px; margin: -6px -6px 0 0; color: var(--muted); border-radius: var(--r); }
+.gear.on { color: var(--laser); }
+.gear .icon { width: 26px; height: 26px; }
+.add-btn, .edit-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: 1px solid var(--laser-edge); color: var(--laser-text); border-radius: var(--r); padding: 8px 12px; font: 600 14px var(--head); letter-spacing: .03em; }
+.add-btn .icon { width: 18px; height: 18px; }
+.page-head.row { flex-direction: row; align-items: center; justify-content: space-between; padding-right: 2px; }
+.page-head.row .page-title { padding-top: 6px; }
+.page-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.goal-card { position: relative; display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; padding-right: 40px; }
+.goal-card.cur { border-color: var(--laser-edge); }
+.goal-card-top { display: flex; justify-content: space-between; gap: 10px; }
+.goal-card-top b { font: 600 17px var(--head); }
+.goal-pct { font: 700 17px var(--head); color: var(--laser-text); }
+.goal-card .bar { margin: 8px 0 6px; }
+.goal-chev { position: absolute; right: 12px; top: 50%; margin-top: -10px; color: var(--muted); }
+.goal-chev .icon { width: 20px; height: 20px; }
+
+/* Save and Close stay at the bottom of the screen while editing. */
+.view.editor { padding-bottom: calc(110px + var(--safe-b)); }
+.savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: flex; gap: 10px; max-width: 560px; margin: 0 auto; padding: 10px 14px calc(10px + var(--safe-b)); background: var(--chrome); border-top: 1px solid var(--laser-edge); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.savebar > * { flex: 1; }
+.sheet .btns .icon, .btns .add-btn .icon { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; }
+
+.cal-top { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.day { position: relative; }
+.day.has-rem::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--laser); box-shadow: 0 0 6px var(--glow); }
+.rem-row { display: flex; align-items: center; gap: 10px; }
+.rem-bell { color: var(--laser-text); }
+.rem-bell .icon { width: 20px; height: 20px; }
+.rem-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.prefs .pref { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.prefs .pref:first-of-type { border-top: 0; }
+.pref .check { display: flex; align-items: flex-start; gap: 12px; }
+.pref .check input { margin-top: 2px; }
+.pref .check > span { display: flex; flex-direction: column; gap: 2px; }
+.pref-time, .pref-row select { width: auto; min-height: 42px; height: 42px; padding: 6px 10px; font-size: 16px; margin-left: 32px; }
+.pref-row { display: flex; gap: 8px; }
+.pref-row .pref-time { margin-left: 0; }
+.pref-row select { flex: none; }
+.pref-time:disabled, .pref-row select:disabled { opacity: .4; }
+.example { margin: 12px 0 0; padding: 10px 12px; border-left: 2px solid var(--laser); background: var(--surface); font-size: 14px; }
+ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+.quick-edit { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+
+.chart { position: relative; margin-top: 10px; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .pace { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .8; }
+.chart .you { fill: none; stroke: var(--laser); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--glow)); }
+.chart .you-end { fill: var(--tip); stroke: var(--laser); stroke-width: 2; }
+.chart .end-label { font: 600 11px var(--body); fill: var(--text); }
+.chart .muted-label { fill: var(--muted); }
+.chart .axis { font: 11px var(--body); fill: var(--muted); }
+.chart .cursor { stroke: var(--muted); stroke-width: 1; }
+.chart-tip { position: absolute; top: -8px; padding: 4px 8px; border-radius: var(--r); background: var(--toast); color: var(--toast-text); font-size: 12px; white-space: nowrap; pointer-events: none; }
+
+.moment-bg { position: fixed; inset: 0; z-index: 12; background: var(--shade); }
+.moment { position: fixed; z-index: 13; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 40px)); padding: 24px 20px 18px; text-align: center; background: var(--sheet); border: 1px solid var(--laser-edge); border-radius: 10px; box-shadow: 0 0 40px var(--glow-soft); animation: pop .25s ease-out; }
+.moment h2 { margin-top: 6px; font-size: 20px; }
+.moment .ring { width: 150px; height: 150px; margin: 0 auto 8px; }
+.moment-line { height: 3px; margin: 8px 20px 16px; background: var(--laser); box-shadow: 0 0 8px var(--laser), 0 0 18px var(--glow); position: relative; }
+.moment-line i { position: absolute; right: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); }
+@keyframes pop { from { transform: translate(-50%, -46%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .moment { animation: none; } }

@@ -221,7 +221,7 @@
         start: r.start_date, end: r.end_date, cadences: r.cadences || [], weekStart: r.week_start, custom: r.custom || [],
         offDays: r.off_days || [], catchUp: r.catch_up, people: people,
         logs: (people[me] && people[me].logs) || {}, restDays: (mine && mine.rest_days) || {},
-        reminders: old.reminders || [], created: Date.parse(r.created_at) || 0
+        quick: old.quick, created: Date.parse(r.created_at) || 0
       };
     }).sort(function (a, b) { return a.created - b.created; });
   }
@@ -230,7 +230,7 @@
     C.outbox.forEach(function (op) {
       var g = by[op.id];
       if (op.t === 'deadline') {
-        if (!g) { g = by[op.id] = { id: op.id, ownerId: C.user.id, role: 'owner', logs: {}, restDays: {}, people: {}, reminders: [], created: Date.now() }; goals.push(g); }
+        if (!g) { g = by[op.id] = { id: op.id, ownerId: C.user.id, role: 'owner', logs: {}, restDays: {}, people: {}, created: Date.now() }; goals.push(g); }
         var r = op.row;
         Object.assign(g, { name: r.name, unit: r.unit, target: r.target, start: r.start_date, end: r.end_date, cadences: r.cadences, weekStart: r.week_start, custom: r.custom, offDays: r.off_days, catchUp: r.catch_up });
       } else if (!g) return;
@@ -345,9 +345,70 @@
   }
   // Send anything still waiting before signing out, so it isn't lost with the outbox.
   function signOut() {
-    Promise.resolve(flush()).then(function () { return C.sb.auth.signOut(); })
+    Promise.resolve(flush()).then(function () { return pushOn() ? disablePush() : null; }).catch(function () { /* keep going */ }).then(function () { return C.sb.auth.signOut(); })
       .catch(function () { /* signing out locally still works offline */ })
       .then(function () { C.user = null; afterAuth(); });
+  }
+
+  // ---------- push notifications ----------
+  // One subscription per phone, saved in the account so the server can send to it.
+  var PUSH = 'deadline.push';
+  function pushReady() {
+    return C.enabled && !!cfg.push && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+  function pushOn() { return !!(C.user && pushReady() && lsGet(PUSH) && Notification.permission === 'granted'); }
+  function keyBytes(base64url) {
+    var raw = atob(base64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((base64url.length + 3) % 4));
+    return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+  }
+  function b64(buffer) {
+    return btoa(String.fromCharCode.apply(null, new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function enablePush(prefs) {
+    if (!C.user || !pushReady()) return Promise.reject(new Error('Push isn\'t available here'));
+    return Notification.requestPermission().then(function (permission) {
+      if (permission !== 'granted') throw new Error('Notifications are blocked. Turn them on for Deadline in your phone\'s Settings.');
+      return navigator.serviceWorker.ready;
+    }).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (existing) {
+        return existing || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(cfg.push) });
+      });
+    }).then(function (sub) {
+      var row = { endpoint: sub.endpoint, user_id: C.user.id, p256dh: b64(sub.getKey('p256dh')), auth: b64(sub.getKey('auth')),
+        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', prefs: prefs, updated_at: new Date().toISOString() };
+      return C.sb.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' }).then(function (r) {
+        if (r.error) throw r.error;
+        lsSet(PUSH, sub.endpoint);
+      });
+    });
+  }
+  function disablePush() {
+    var endpoint = lsGet(PUSH);
+    lsSet(PUSH, null);
+    var removeRow = endpoint && C.sb ? C.sb.from('push_subscriptions').delete().eq('endpoint', endpoint) : Promise.resolve();
+    var unsubscribe = 'serviceWorker' in navigator ? navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) { return sub && sub.unsubscribe(); }) : Promise.resolve();
+    return Promise.all([removeRow, unsubscribe]).catch(function () { /* already gone */ });
+  }
+  // Settings changed on this phone: keep the server's copy the same. The time zone may have changed too.
+  function savePushPrefs(prefs) {
+    var endpoint = lsGet(PUSH);
+    if (!endpoint || !C.user) return;
+    C.sb.from('push_subscriptions').update({ prefs: prefs, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', updated_at: new Date().toISOString() })
+      .eq('endpoint', endpoint).then(function (r) { if (r.error) C.app.toast(friendly(r.error)); });
+  }
+  // Tell teammates. Several quick sets within a minute and a half go out as one message.
+  var pings = {};
+  function teamPing(goal, amount, day) {
+    if (!C.user || !goal.ownerId || !C.sb.functions || Object.keys(goal.people || {}).length < 2) return;
+    var p = pings[goal.id] = pings[goal.id] || { amount: 0 };
+    p.amount += amount; p.day = day;
+    clearTimeout(p.timer);
+    p.timer = setTimeout(function () {
+      var body = { deadline_id: goal.id, amount: Math.round(p.amount * 100) / 100, day: p.day };
+      delete pings[goal.id];
+      flush().then(function () { return C.sb.functions.invoke('team-ping', { body: body }); }).catch(function () { /* a missed ping is fine */ });
+    }, 90000);
   }
 
   // ---------- account ----------
@@ -506,6 +567,7 @@
     init: init, queue: queue, pull: pull, toRow: toRow, nameOf: nameOf, uuid: uuid,
     needsAuth: needsAuth, renderAuth: renderAuth, accountPage: accountPage, peoplePage: peoplePage,
     statusLine: statusLine, peopleLine: peopleLine,
+    pushReady: pushReady, pushOn: pushOn, enablePush: enablePush, disablePush: disablePush, savePushPrefs: savePushPrefs, teamPing: teamPing,
     get enabled() { return C.enabled; }, get user() { return C.user; }, get ready() { return C.ready; }
   };
 })();

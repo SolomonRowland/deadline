@@ -13,12 +13,14 @@ Live at https://deadline.roveloper.com. Setup steps for hosting and accounts are
 - **Days off:** single days, a range, or weekdays that are always off. A day off's share moves to the other
   days before the same checkpoint, so each period still adds up.
 - **Catch-up:** spread a shortfall over the rest of the period, or put it all on the next day.
-- **Reminders:** repeating reminders in the phone's calendar, plus notifications while the app is in use.
+- **Notifications:** morning number, evening nudge only when short, Sunday recap, sub-deadline heads-ups, team pings,
+  one-time reminders from the calendar, and what's left today on the app icon. Push comes from two Supabase Edge Functions.
 - **Accounts and sharing (optional, Supabase):** sync across phones, invite people to one deadline or to the
   whole account, and see everyone on a Team board.
 - **Offline first:** changes wait in an outbox and sync later. With no Supabase project it runs on one phone,
   with backup and restore as a file.
-- **Settings:** three looks (Black, Graphite, White), account, reminders, backup and a Help Center.
+- **Goals tab:** each goal has its own page with a 30-day chart, sub-deadlines, the week ahead and days off.
+- **Settings (gear, top right):** notifications, three looks (Black, Graphite, White), account, backup and a Help Center.
 
 ## How the numbers work (`js/engine.js`)
 
@@ -37,18 +39,22 @@ Live at https://deadline.roveloper.com. Setup steps for hosting and accounts are
 | --- | --- |
 | `index.html` | The page shell, background smoke and laser lines |
 | `css/styles.css` | All styles, in numbered sections, with the three looks as variables at the top |
-| `js/engine.js` | The plan math. No screen code, so it runs in tests |
+| `js/engine.js` | The plan math. No screen code, so it runs in tests and on the server |
+| `js/notify.js` | What each notification says and when it's due. Shared with the server |
 | `js/store.js` | Saved data, on-screen state, formatting helpers, who can do what |
 | `js/views.js` | Today, Calendar, Plan, the deadline form and the slide-up sheets |
 | `js/settings.js` | The Settings list and its pages |
 | `js/help.js` | Help Center guides |
-| `js/reminders.js` | Calendar reminders, notifications and backup files |
+| `js/reminders.js` | Notification settings, calendar files, the app icon badge and backups |
 | `js/cloud.js` | Accounts, syncing and invites |
 | `js/app.js` | Draws the current screen, handles taps, starts the app |
 | `js/config.js` | Supabase project URL and publishable key (blank means this phone only) |
 | `supabase/schema.sql` | Tables and access rules. Safe to run more than once |
+| `supabase/functions/` | `notify` (every 15 minutes) and `team-ping`. Built from `js/` by `tools/build_functions.py` |
+| `supabase/push-schedule.sql` | Runs `notify` every 15 minutes |
 | `sw.js` | Offline cache. Bump `VERSION` whenever a file changes |
 | `tools/build_preview.py` | Builds a single-file preview with no account features |
+| `img/`, `fonts/` | The still smoke image and the bundled Chakra Petch font |
 
 ## Run and test
 
@@ -63,4 +69,5 @@ npm test            # plan math
 npm run test:app    # every screen at phone size, in all three looks (server must be running)
 npm run test:share  # two phones sharing a deadline against a fake Supabase (server must be running)
 npm run test:db     # database access rules (needs a local Postgres with a scratch database)
+npm run test:fn     # both server functions in Deno, with a fake Supabase and push service
 ```
