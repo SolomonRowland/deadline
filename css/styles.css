@@ -511,3 +511,20 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .extra-list b { font: 700 17px var(--head); }
 .extra-def { margin-bottom: 8px; }
 .extras-row label:only-child { grid-column: 1 / -1; }
+
+/* 20. All goals today */
+.all-today { margin-bottom: 14px; }
+.all-today .list li { padding: 0; }
+.all-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 11px 0; text-align: left; color: var(--text); }
+.all-row > .icon { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.all-mark { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--laser); display: grid; place-content: center; font-size: 13px; font-weight: 700; color: var(--on-laser); }
+.all-row.ok .all-mark { background: var(--good); border-color: var(--good); color: var(--bg); }
+.all-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.all-text > b { font: 600 16px/1.2 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.all-text .small { color: var(--muted); }
+.all-text .small b { color: var(--text); }
+.all-bar { height: 3px; border-radius: 2px; background: var(--surface); overflow: hidden; margin-top: 3px; }
+.all-bar i { display: block; height: 100%; background: var(--laser); }
+.all-row.ok .all-bar i { background: var(--good); }
+.all-row.cur .all-text > b { color: var(--laser-text); }
+.all-row.loose .all-mark { border-color: var(--line-strong); }

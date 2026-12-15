@@ -90,7 +90,32 @@
 
   // ---------- Today ----------
   // `goal` is the deadline as stored; `view` is the same deadline with the viewed person's numbers.
-  function today(goal, view, s) {
+  // With two or more goals running, Today opens with one line per goal: what each still needs today.
+  // Tapping a line switches to that goal; everything below is that goal's own Today, as before.
+  function allToday(goal) {
+    if (S.ui.who) return '';
+    var todayKey = E.localTodayKey(), rows = [], need = 0;
+    S.state.goals.forEach(function (g) {
+      if (!S.takesPart(g)) return;
+      var s = E.summary(g, todayKey);
+      if (s.status !== 'active' || s.done >= s.target) return;
+      var owes = !s.isRest && Math.round(s.todayLeft) > 0, unit = esc(F.unit(g)), line, frac;
+      if (s.kind === 'count') { line = (s.overdue ? '<span class="bad-t">Next one overdue</span>' : 'Next one due ' + esc(F.shortDate(s.nextDue))) + ' · ' + num(s.done) + ' of ' + num(s.target); frac = s.target ? s.done / s.target : 0; }
+      else if (s.isRest) { line = 'Day off'; frac = 1; }
+      else if (owes) { line = '<b>' + num(s.todayLeft) + '</b> left of ' + num(s.todayTarget) + ' ' + unit; frac = s.todayTarget ? s.doneToday / s.todayTarget : 0; }
+      else { line = (s.todayTarget > 0 ? num(s.doneToday) + ' of ' + num(s.todayTarget) + ' ' + unit : 'Nothing due today'); frac = 1; }
+      if (owes) need++;
+      rows.push('<li><button class="all-row' + (g.id === goal.id ? ' cur' : '') + (s.kind === 'count' ? ' loose' : owes ? '' : ' ok') + '" data-act="pick" data-id="' + esc(g.id) + '">' +
+        '<span class="all-mark">' + (owes || s.kind === 'count' ? '' : '✓') + '</span>' +
+        '<span class="all-text"><b>' + esc(g.name || 'Untitled') + '</b><span class="small">' + line + '</span>' +
+        '<span class="all-bar"><i style="width:' + Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%"></i></span></span>' + icon('chevron') + '</button></li>');
+    });
+    if (rows.length < 2) return '';
+    return '<section class="card all-today"><div class="card-head"><h2>All goals today</h2><span class="pill' + (need ? '' : ' good') + '">' +
+      (need ? num(need) + ' of ' + num(rows.length) + ' to do' : 'All covered') + '</span></div><ul class="list">' + rows.join('') + '</ul></section>';
+  }
+  function today(goal, view, s) { return allToday(goal) + todayOne(goal, view, s); }
+  function todayOne(goal, view, s) {
     var unit = esc(F.unit(view));
     if (s.status === 'before') {
       return '<section class="hero"><div class="kicker">Starts ' + esc(F.longDate(view.start)) + '</div>' +

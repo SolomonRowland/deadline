@@ -3,7 +3,7 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.5';
+  var APP_VERSION = '2.6';
 
   function row(page, iconName, title, subtitle) {
     return '<button class="set-row" data-act="page" data-page="' + page + '"><span class="set-icon">' + V.icon(iconName) + '</span>' +
