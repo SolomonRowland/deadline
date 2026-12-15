@@ -100,7 +100,10 @@
   }
 
   function renderNav() {
-    var tabs = [['today', 'Today', '◎'], ['calendar', 'Calendar', '▦'], ['plan', 'Plan', '⚑'], ['more', 'Goals', '☰']];
+    var dIcon = '<svg class="tab-d" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="74" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="18"/>' +
+      '<path d="M100 26 A74 74 0 1 1 37 139" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/><circle cx="37" cy="139" r="13" fill="#fff"/>' +
+      '<text x="101" y="131" font-family="Chakra Petch, sans-serif" font-weight="700" font-size="88" fill="#fff" stroke="#fff" stroke-width="3" text-anchor="middle">D</text></svg>';
+    var tabs = [['today', 'Today', dIcon], ['calendar', 'Calendar', '▦'], ['plan', 'Plan', '⚑'], ['more', 'Goals', '☰']];
     return '<nav class="tabs">' + tabs.map(function (t) {
       return '<button class="' + (ui.tab === t[0] ? 'on' : '') + '" data-act="tab" data-tab="' + t[0] + '"><span class="ico">' + t[2] + '</span>' + t[1] + '</button>';
     }).join('') + '</nav>';

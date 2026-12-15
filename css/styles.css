@@ -258,3 +258,5 @@ input[type=radio]:checked::after { content: ""; width: 8px; height: 8px; border-
 .top .brand { margin-bottom: 6px; }
 .top .goal-name { font-size: 16px; }
 .viewing { top: calc(var(--safe-t) + 92px); }
+.tab-d { width: 24px; height: 24px; display: block; }
+.tabs .on .tab-d { filter: drop-shadow(0 0 5px rgba(255, 42, 58, .8)); }
