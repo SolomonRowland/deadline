@@ -115,6 +115,15 @@
     var d = decimals == null ? (Math.abs(n - Math.round(n)) > 1e-9 ? 1 : 0) : decimals;
     return Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d });
   }
+  // Typed numbers: "1,000" and "1000" both read as 1000.
+  function parseNum(s) { var n = parseFloat(String(s == null ? '' : s).replace(/,/g, '')); return isFinite(n) ? n : NaN; }
+  // What a number field shows: "1000" -> "1,000", keeping any decimals as typed.
+  function inputNum(v) {
+    var s = String(v == null ? '' : v).replace(/[^\d.]/g, ''), dot = s.indexOf('.');
+    var whole = dot < 0 ? s : s.slice(0, dot), frac = dot < 0 ? '' : '.' + s.slice(dot + 1).replace(/\./g, '');
+    whole = whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return whole + frac;
+  }
   function plural(n, word) { return num(n) + ' ' + word + (Math.round(n) === 1 ? '' : 's'); }
   function shortDate(key) { var p = E.parts(E.keyToDay(key)); return MON[p.m] + ' ' + p.d; }
   function longDate(key) { var p = E.parts(E.keyToDay(key)); return DOW[p.dow] + ', ' + MON[p.m] + ' ' + p.d + ', ' + p.y; }
@@ -134,6 +143,6 @@
     THEMES: THEMES, theme: theme, setTheme: setTheme, applyTheme: applyTheme,
     me: me, shared: shared, canEdit: canEdit, takesPart: takesPart, viewedUser: viewedUser, viewedGoal: viewedGoal, canLog: canLog
   };
-  D.fmt = { DOW: DOW, esc: esc, num: num, plural: plural, shortDate: shortDate, longDate: longDate, dayLabel: dayLabel, unit: unit };
+  D.fmt = { DOW: DOW, esc: esc, num: num, parseNum: parseNum, inputNum: inputNum, plural: plural, shortDate: shortDate, longDate: longDate, dayLabel: dayLabel, unit: unit };
   applyTheme();
 })();

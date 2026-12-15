@@ -124,7 +124,7 @@
     var h = '<section class="card today"><div class="card-head"><h2>Today</h2>' +
       (s.dayNum > 1 ? '<span class="pill ' + pace.cls + '">' + pace.text + '</span>' : '') + '</div>' + ring(fraction, inner);
     if (S.canLog(goal)) {
-      h += '<form class="log" data-form="log"><input id="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="How many?" aria-label="How many did you do">' +
+      h += '<form class="log" data-form="log"><input id="amount" type="text" inputmode="decimal" autocomplete="off" class="num" placeholder="How many?" aria-label="How many did you do">' +
         '<button class="primary" type="submit">Add</button></form>' +
         '<div class="chips">' + D.settings.quickButtons(goal).map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + num(n) + '</button>'; }).join('') + '</div>' +
         '<div class="row-links"><button class="link" data-act="day" data-key="' + s.todayKey + '">Edit today</button>' +
@@ -247,7 +247,7 @@
     return sheet('Add reminder', '<h2>Add reminder</h2><form class="form" data-form="reminder">' +
       '<div class="two"><label>Date<input type="date" name="date" value="' + esc(date || E.localTodayKey()) + '" required></label>' +
       '<label>Time<input type="time" name="time" required></label></div>' +
-      '<label>Note<input name="note" maxlength="120"></label>' +
+      '<label>Note<input name="note" maxlength="120" placeholder="What should it say?"></label>' +
       '<p class="muted small">Arrives as a notification. Tap Calendar next to it afterwards to also add it to your phone\'s calendar.</p>' +
       '<div class="btns"><button class="ghost" type="button" data-act="close">Close</button><button class="primary" type="submit">Save</button></div></form>', true);
   }
@@ -414,10 +414,9 @@
     }
     return '<main class="view editor"><section class="hero slim">' + brand() + '<h1>' + (isNew ? 'New goal' : 'Edit goal') + '</h1></section>' +
       '<form id="ed" class="card form" data-form="editor">' +
-      '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" required></label>' +
-      '<div class="two"><label>Total<input name="target" type="number" inputmode="decimal" min="0" step="any" value="' + esc(goal.target) + '" required></label>' +
-      '<label>Unit<input name="unit" value="' + esc(goal.unit) + '" maxlength="40"></label></div>' +
-      '<p class="muted small field-hint">The unit is what you\'re counting, such as push-ups, pages, miles or dollars. It shows next to every number.</p>' +
+      '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" placeholder="What\'s the goal?" required></label>' +
+      '<label>Unit<input name="unit" value="' + esc(goal.unit) + '" maxlength="40" placeholder="Describe what you are counting"></label>' +
+      '<label>Total<input name="target" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + esc(F.inputNum(goal.target)) + '" placeholder="How many in all?" required></label>' +
       '<div class="two"><label>Start<input name="start" type="date" value="' + esc(goal.start) + '" required></label>' +
       '<label>Deadline<input name="end" type="date" value="' + esc(goal.end) + '" required></label></div>' +
 
@@ -454,8 +453,8 @@
     c = c || {};
     return '<div class="custom">' +
       '<label>Date<input type="date" name="cdate" value="' + esc(c.date || '') + '"></label>' +
-      '<label>Total by then<input name="ctarget" type="number" inputmode="decimal" step="any" min="0" value="' + esc(c.target == null ? '' : c.target) + '"></label>' +
-      '<label>Name<input name="clabel" value="' + esc(c.label || '') + '" maxlength="40"></label>' +
+      '<label>Total by then<input name="ctarget" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + esc(c.target == null ? '' : F.inputNum(c.target)) + '" placeholder="Optional"></label>' +
+      '<label>Name<input name="clabel" value="' + esc(c.label || '') + '" maxlength="40" placeholder="Optional"></label>' +
       '<button type="button" class="link danger" data-act="custom-remove" aria-label="Remove checkpoint">Remove</button></div>';
   }
 
@@ -474,7 +473,7 @@
     var h = '<h2>' + esc(F.longDate(key)) + '</h2><p class="muted">Day ' + num(day - s.plan.start + 1) + ' · ' + status + '</p>';
     if (canLog && !future) {
       h += '<form data-form="setday" data-key="' + key + '"><label>Total for this day' +
-        '<input id="dayval" type="number" inputmode="decimal" min="0" step="any" value="' + (logged || '') + '"></label>' +
+        '<input id="dayval" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + (logged ? F.inputNum(logged) : '') + '"></label>' +
         '<div class="btns"><button class="primary" type="submit">Save</button></div></form>';
     } else if (!future) {
       h += '<p><b>' + num(logged) + '</b> logged</p>';

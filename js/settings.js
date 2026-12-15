@@ -43,7 +43,7 @@
     return '<form class="card form" data-form="quick"><h2>Buttons on the Today tab</h2>' +
       '<p class="muted small">Up to four amounts you add often. Leave a box empty to drop that button.</p><div class="quick-edit">' +
       [0, 1, 2, 3].map(function (i) {
-        return '<label>Button ' + (i + 1) + '<input name="q" type="number" inputmode="decimal" min="0" step="any" value="' + (now[i] == null ? '' : now[i]) + '"></label>';
+        return '<label>Button ' + (i + 1) + '<input name="q" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + (now[i] == null ? '' : F.inputNum(now[i])) + '"></label>';
       }).join('') + '</div><div class="btns"><button class="primary" type="submit">Save</button>' +
       '<button class="ghost" type="button" data-act="quick-reset">Reset</button></div></form>';
   }

@@ -166,7 +166,7 @@
   function saveEditor(form) {
     var goal = ui.editing, fd = new FormData(form), error = document.getElementById('ed-err');
     function fail(message) { error.textContent = message; error.scrollIntoView({ block: 'center' }); }
-    var target = +fd.get('target'), start = fd.get('start'), end = fd.get('end');
+    var target = F.parseNum(fd.get('target')), start = fd.get('start'), end = fd.get('end');
     var types = fd.getAll('cad'), everyN = Math.floor(+fd.get('cadN'));
     if (!String(fd.get('name') || '').trim()) return fail('Give the goal a name.');
     if (!(target > 0)) return fail('Enter a total above zero.');
@@ -176,7 +176,7 @@
     var offDays = fd.getAll('off').map(Number);
     if (offDays.length === 7) return fail('Leave at least one weekday on.');
     var dates = fd.getAll('cdate'), totals = fd.getAll('ctarget'), labels = fd.getAll('clabel');
-    var custom = dates.map(function (date, i) { return { date: date, target: totals[i] === '' ? null : +totals[i], label: labels[i].trim() }; })
+    var custom = dates.map(function (date, i) { return { date: date, target: isNaN(F.parseNum(totals[i])) ? null : F.parseNum(totals[i]), label: labels[i].trim() }; })
       .filter(function (c) { return c.date; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     for (var i = 0; i < custom.length; i++) {
       if (custom[i].date < start || custom[i].date > end) return fail('Checkpoints have to fall between the start and the deadline.');
@@ -333,14 +333,14 @@
 
   var FORMS = {
     log: function (form) {
-      var input = document.getElementById('amount'), amount = parseFloat(input.value);
+      var input = document.getElementById('amount'), amount = F.parseNum(input.value);
       if (!(amount > 0)) { input.focus(); return; }
       input.value = '';
       addToday(amount);
     },
     setday: function (form, goal) {
       if (!S.canLog(goal)) return;
-      var key = form.getAttribute('data-key'), amount = parseFloat(document.getElementById('dayval').value);
+      var key = form.getAttribute('data-key'), amount = F.parseNum(document.getElementById('dayval').value);
       var was = E.summary(goal, E.localTodayKey());
       setLog(goal, key, amount > 0 ? amount : 0);
       ui.sheet = null;
@@ -370,7 +370,7 @@
       toast(D.cloud.pushOn() || R.permitted() ? 'Reminder set for ' + F.shortDate(date) : 'Reminder saved. Turn on notifications in Settings to get it.');
     },
     quick: function (form, goal) {
-      var amounts = new FormData(form).getAll('q').map(parseFloat).filter(function (n) { return n > 0; });
+      var amounts = new FormData(form).getAll('q').map(F.parseNum).filter(function (n) { return n > 0; });
       if (!amounts.length) { toast('Keep at least one button.'); return; }
       goal.quick = amounts.slice(0, 4); S.save();
       ACTIONS.back(); toast('Quick-add buttons saved');
@@ -392,6 +392,20 @@
     var today = E.localTodayKey();
     if (today !== lastDay) { lastDay = today; ui.calMonth = null; refresh(); }
   }, 60000);
+
+  // ---------- number fields show thousands separators as you type: 1000 -> 1,000 ----------
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el.classList || !el.classList.contains('num')) return;
+    var before = el.value, caret = el.selectionStart == null ? before.length : el.selectionStart;
+    var digitsBefore = before.slice(0, caret).replace(/[^\d.]/g, '').length, next = F.inputNum(before);
+    if (next === before) return;
+    el.value = next;
+    // Put the cursor back after the same number of digits.
+    var pos = 0, seen = 0;
+    while (pos < next.length && seen < digitsBefore) { if (/[\d.]/.test(next[pos])) seen++; pos++; }
+    try { el.setSelectionRange(pos, pos); } catch (err) { /* not focused */ }
+  });
 
   // ---------- pull down to update ----------
   // Pull down from the top of any screen: loads the newest version of the app and the latest from the account.

@@ -26,14 +26,17 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   // A new deadline form is completely blank
   await page.waitForSelector('#ed');
   const blank = await page.evaluate(() => [...document.querySelectorAll('#ed input, #ed select')].every(el =>
-    el.type === 'checkbox' || el.type === 'radio' ? !el.checked : el.value === '' && !el.placeholder));
-  expect(blank, 'new goal form starts blank with no suggestions');
+    el.type === 'checkbox' || el.type === 'radio' ? !el.checked : el.value === ''));
+  expect(blank, 'new goal form starts blank (questions only, no made-up values)');
   await page.click('#ed button[type=submit]');
   await page.fill('input[name=name]', '100K push-ups'); await page.fill('input[name=target]', '0');
   await page.fill('input[name=start]', '2027-01-01'); await page.fill('input[name=end]', '2026-12-31');
   await page.click('#ed button[type=submit]');
   expect((await text('#ed-err')).includes('above zero'), 'form rejects a zero total');
-  await page.fill('input[name=target]', '100000'); await page.click('#ed button[type=submit]');
+  await page.fill('input[name=target]', '');
+  await page.type('input[name=target]', '100000');
+  expect(await page.inputValue('input[name=target]') === '100,000', 'the total shows commas as you type');
+  await page.click('#ed button[type=submit]');
   expect((await text('#ed-err')).includes('on or after'), 'form rejects a deadline before the start');
   await page.fill('input[name=end]', '2027-12-31'); await page.fill('input[name=unit]', 'push-ups');
   await page.check('input[name=cad][value=weekly]'); await page.check('input[name=cad][value=quarterly]');
