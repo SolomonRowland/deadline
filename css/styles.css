@@ -90,6 +90,8 @@ p { margin: .5em 0; }
 /* ---------- 4. Frame, cards, buttons, fields ---------- */
 #app { position: relative; z-index: 1; max-width: 560px; margin: 0 auto; min-height: 100vh; }
 .view { padding: 14px 14px calc(100px + var(--safe-b)); display: flex; flex-direction: column; gap: 12px; }
+/* Screens with no top bar (the deadline form, sign-in) start below the phone's status bar. */
+.view.editor, .view.auth { padding-top: calc(14px + var(--safe-t)); padding-bottom: calc(40px + var(--safe-b)); }
 
 .top { position: sticky; top: 0; z-index: 5; padding: calc(var(--safe-t) + 12px) 18px 10px; background: var(--chrome); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--laser-edge); box-shadow: 0 1px 12px var(--glow-soft); }
 .brand { display: flex; align-items: center; margin-bottom: 6px; }
