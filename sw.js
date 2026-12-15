@@ -1,6 +1,6 @@
 // Deadline offline cache. Bump VERSION whenever a file changes so phones pick up the update.
-var VERSION = 'deadline-v2';
-var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/app.js', './manifest.webmanifest',
+var VERSION = 'deadline-v3';
+var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/app.js', './js/cloud.js', './js/config.js', './vendor/supabase.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
@@ -12,7 +12,7 @@ self.addEventListener('activate', function (e) {
 });
 // Network first so updates arrive, cache when offline.
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; // Supabase calls go straight to the network
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(function (res) {
     if (res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(e.request, copy); }); }
     return res;

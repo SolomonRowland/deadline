@@ -22,7 +22,26 @@
     if (g) state.currentId = g.id;
     return g;
   }
-  function uid() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function uid() { return Cloud.enabled && Cloud.user ? Cloud.uuid() : 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  var Cloud = window.DeadlineCloud || { enabled: false, queue: function () {}, needsAuth: function () { return false; }, renderAccount: function () { return ''; }, renderPeople: function () { return ''; }, nameOf: function () { return ''; } };
+  function me() { return Cloud.user ? Cloud.user.id : null; }
+  function shared(g) { return !!(me() && g && g.ownerId); }
+  function canEdit(g) { return !shared(g) || g.ownerId === me(); }
+  function doer(g) { return !shared(g) || g.role === 'owner' || g.role === 'participant'; }
+  // Whose progress is on screen: yours, or a teammate's you tapped on the team board.
+  function whoFor(g) {
+    if (!shared(g)) return null;
+    if (ui.who && g.people && g.people[ui.who] && ui.whoGoal === g.id) return ui.who;
+    return doer(g) ? me() : g.ownerId;
+  }
+  function viewGoal(g) {
+    var w = whoFor(g);
+    if (!w || w === me()) return g;
+    var p = (g.people || {})[w] || {};
+    return Object.assign({}, g, { logs: p.logs || {}, restDays: p.restDays || {} });
+  }
+  function canLog(g) { return doer(g) && (!shared(g) || whoFor(g) === me()); }
+  function sync(op) { if (shared(current())) Cloud.queue(op); }
 
   function newGoal() {
     var now = new Date(), y = now.getFullYear();
@@ -54,16 +73,21 @@
 
   // ---------- render ----------
   function render() {
-    var g = current();
     var rail = document.getElementById('rail');
+    if (Cloud.enabled && !Cloud.ready) { $app.innerHTML = '<main class="view"><p class="muted center">Loading…</p></main>'; return; }
+    if (Cloud.needsAuth()) { if (rail) rail.hidden = true; $app.innerHTML = Cloud.renderAuth(); return; }
+    var g = current();
     if (!g || ui.tab === 'edit') { if (rail) rail.hidden = true; $app.innerHTML = renderEditor(ui.editing || (ui.editing = g ? clone(g) : newGoal()), !g); bindEditor(); return; }
     var today = E.localTodayKey();
+    var owner = g;
+    g = viewGoal(owner);
     var s = E.summary(g, today);
     if (rail) { rail.hidden = s.status === 'before'; rail.firstChild.style.setProperty('--p', s.percent.toFixed(2) + '%'); }
-    var body = ui.tab === 'calendar' ? renderCalendar(g, s) : ui.tab === 'plan' ? renderPlan(g, s) : ui.tab === 'more' ? renderMore(g, s) : renderToday(g, s);
+    var body = ui.tab === 'calendar' ? renderCalendar(g, s) : ui.tab === 'plan' ? renderPlan(g, s) : ui.tab === 'more' ? renderMore(owner, s) : renderToday(g, s, owner);
     $app.innerHTML =
       '<header class="top"><button class="goal-switch" data-act="tab" data-tab="more" aria-label="Goals and settings">' +
       '<span class="goal-name">' + esc(g.name || 'My deadline') + '</span><span class="goal-sub">' + fmt(+g.target) + ' ' + esc(unit(g)) + ' by ' + esc(shortDate(g.end)) + ', ' + E.parts(E.keyToDay(g.end)).y + '</span></button></header>' +
+      (whoFor(owner) && whoFor(owner) !== me() && ui.tab !== 'more' ? '<div class="viewing">Viewing <b>' + esc(Cloud.nameOf(whoFor(owner))) + '</b>\'s progress' + (doer(owner) ? ' <button class="link" data-act="who" data-u="">Back to mine</button>' : '') + '</div>' : '') +
       '<main class="view">' + body + '</main>' + renderNav() +
       (ui.period != null && s.periods[ui.period] ? renderPeriodSheet(g, s, s.periods[ui.period]) : ui.sheet ? renderSheet(g, s) : '') + (ui.toast ? '<div class="toast">' + esc(ui.toast.text) + (ui.toast.undo ? ' <button data-act="undo">Undo</button>' : '') + '</div>' : '');
     var inp = document.getElementById('amount');
@@ -84,8 +108,8 @@
   }
   function bar(pct, cls, extra) { return '<div class="bar ' + (cls || '') + ' ' + (extra || '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></i></div>'; }
 
-  function renderToday(g, s) {
-    var u = esc(unit(g)), h = '';
+  function renderToday(g, s, owner) {
+    var u = esc(unit(g)), h = '', logOK = canLog(owner);
     if (s.status === 'before') {
       return '<section class="hero"><div class="kicker">Starts ' + esc(longDate(g.start)) + '</div><div class="big">' + fmt(s.daysUntilStart) + '</div><div class="big-sub">' + (s.daysUntilStart === 1 ? 'day' : 'days') + ' to go</div></section>' +
         '<section class="card"><p>Your first day\'s target will be <b>' + fmt(E.summary(g, g.start).todayTarget) + ' ' + u + '</b>. Check the Plan tab to see the checkpoints ahead, or set reminders under Goals.</p></section>';
@@ -103,17 +127,36 @@
     var pace = Math.abs(s.aheadBy) < 0.5 ? '<span class="pill">Right on plan</span>' :
       s.aheadBy > 0 ? '<span class="pill good">' + fmt(Math.round(s.aheadBy)) + ' ahead of plan</span>' : '<span class="pill bad">' + fmt(Math.round(-s.aheadBy)) + ' behind plan</span>';
     h += '<section class="card today"><div class="today-head"><h2>Today</h2>' + (s.dayNum > 1 ? pace : '') + '</div>' + ring(s.isRest ? 1 : pct, inner) +
-      '<form class="log" data-act="log"><input id="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="How many?" aria-label="How many did you do">' +
+      (!logOK ? '' : '<form class="log" data-act="log"><input id="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="How many?" aria-label="How many did you do">' +
       '<button class="primary" type="submit">Add</button></form><div class="chips">' +
       [10, 25, 50, 100].map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + n + '</button>'; }).join('') + '</div>' +
       '<div class="row-links"><button class="link" data-act="day" data-key="' + s.todayKey + '">Edit today</button>' +
-      (s.offStanding ? '' : '<button class="link" data-act="rest-toggle" data-key="' + s.todayKey + '">' + (s.isRest ? 'Cancel day off' : 'Take today off') + '</button>') + '</div></section>';
+      (s.offStanding ? '' : '<button class="link" data-act="rest-toggle" data-key="' + s.todayKey + '">' + (s.isRest ? 'Cancel day off' : 'Take today off') + '</button>') + '</div>') + '</section>';
+    h += renderTeam(owner, s.todayKey);
     s.periods.forEach(function (p, i) { h += renderPeriod(g, s, p, i); });
-    h += '<button class="add-sub" data-act="add-sub">+ Add a sub-deadline</button>';
+    if (canEdit(owner)) h += '<button class="add-sub" data-act="add-sub">+ Add a sub-deadline</button>';
     if (s.projected != null && s.dayNum > 1) {
       h += '<section class="card soft"><p>At your average of <b>' + fmt(s.avgPerActiveDay, 0) + '</b> per active day, you\'d finish with about <b>' + fmt(Math.round(s.projected)) + '</b> ' + u + '.</p></section>';
     }
     return h;
+  }
+
+  // Everyone doing this deadline, side by side.
+  function renderTeam(g, todayKey) {
+    if (!shared(g) || !g.people) return '';
+    var ids = Object.keys(g.people).filter(function (u) { return g.people[u].role !== 'viewer'; });
+    if (ids.length < 2 && doer(g)) return '';
+    var rows = ids.map(function (u) {
+      var p = g.people[u];
+      return { u: u, s: E.summary(Object.assign({}, g, { logs: p.logs || {}, restDays: p.restDays || {} }), todayKey) };
+    }).sort(function (a, b) { return b.s.done - a.s.done; });
+    var cur = whoFor(g);
+    return '<section class="card team"><h2>Team</h2><ul class="list">' + rows.map(function (r) {
+      var sx = r.s, today = sx.status !== 'active' ? '' : sx.isRest ? 'Day off' : fmt(sx.doneToday) + ' / ' + fmt(sx.todayTarget) + ' today';
+      var pace = sx.status !== 'active' || sx.dayNum < 2 ? '' : Math.abs(sx.aheadBy) < 0.5 ? 'on plan' : sx.aheadBy > 0 ? fmt(Math.round(sx.aheadBy)) + ' ahead' : fmt(Math.round(-sx.aheadBy)) + ' behind';
+      return '<li><button class="li-btn mate' + (r.u === cur ? ' cur' : '') + '" data-act="who" data-u="' + r.u + '"><span class="mate-top"><b>' + esc(Cloud.nameOf(r.u)) + '</b><span class="n">' + fmt(sx.done) + '</span></span>' +
+        bar(sx.percent, sx.percent >= 100 ? 'done' : '') + '<span class="mate-sub muted small"><span>' + today + '</span><span class="' + (sx.aheadBy < -0.5 ? 'bad-t' : sx.aheadBy > 0.5 ? 'good-t' : '') + '">' + pace + '</span></span></button></li>';
+    }).join('') + '</ul><p class="muted small">Tap someone to see their days.</p></section>';
   }
 
   function renderPeriod(g, s, p, i) {
@@ -197,12 +240,13 @@
 
   // ---------- goals / settings ----------
   function renderMore(g, s) {
-    var h = '<section class="card"><h2>Your goals</h2><ul class="list">';
+    var h = '<section class="card"><h2>Your deadlines</h2><ul class="list">';
     state.goals.forEach(function (x) {
       var sx = E.summary(x, E.localTodayKey());
-      h += '<li><button class="li-btn' + (x.id === g.id ? ' cur' : '') + '" data-act="pick" data-id="' + x.id + '"><span>' + esc(x.name || 'Untitled') + '</span><span class="muted">' + fmt(sx.percent, 0) + '%</span></button></li>';
+      h += '<li><button class="li-btn' + (x.id === g.id ? ' cur' : '') + '" data-act="pick" data-id="' + x.id + '"><span>' + esc(x.name || 'Untitled') + (shared(x) && x.ownerId !== me() ? ' <span class="muted small">· ' + esc(Cloud.nameOf(x.ownerId)) + '\'s</span>' : '') + '</span><span class="muted">' + fmt(sx.percent, 0) + '%</span></button></li>';
     });
-    h += '</ul><div class="btns"><button class="primary" data-act="edit">Edit this goal</button><button class="ghost" data-act="new">New goal</button></div></section>';
+    h += '</ul><div class="btns">' + (canEdit(g) ? '<button class="primary" data-act="edit">Edit this deadline</button>' : '') + '<button class="ghost" data-act="new">New deadline</button></div></section>';
+    h += Cloud.renderPeople(g);
     var rem = g.reminders || [];
     h += '<section class="card"><h2>Reminders</h2><p class="muted small">Add the times you want a nudge. "Add to calendar" puts a repeating reminder in your phone\'s calendar through your deadline, which rings even when the app is closed.</p>' +
       '<ul class="list">' + rem.map(function (t, i) { return '<li class="rem"><input type="time" value="' + esc(t) + '" data-act="rem-set" data-i="' + i + '"><button class="link danger" data-act="rem-del" data-i="' + i + '">Remove</button></li>'; }).join('') + '</ul>' +
@@ -211,7 +255,8 @@
       '<p class="muted small">App notifications show today\'s number but only arrive while Deadline is open or recently used. The calendar reminders are the dependable ones.</p></section>';
     h += '<section class="card"><h2>Backup</h2><p class="muted small">Everything is saved on this phone only. Save a backup file now and then, and use it to move to a new phone.</p>' +
       '<div class="btns"><button class="ghost" data-act="export">Save backup</button><label class="ghost filebtn">Restore backup<input type="file" accept=".json,application/json" data-act="import" hidden></label></div></section>';
-    h += '<section class="card"><button class="link danger" data-act="delete">Delete this goal</button></section>';
+    h += Cloud.renderAccount();
+    if (canEdit(g)) h += '<section class="card"><button class="link danger" data-act="delete">Delete this deadline' + (shared(g) && Object.keys(g.people || {}).length > 1 ? ' for everyone' : '') + '</button></section>';
     h += '<p class="muted small center">Deadline · works offline · Add to Home Screen from your browser\'s Share menu</p>';
     return h;
   }
@@ -276,6 +321,10 @@
       g.custom = ds.map(function (d, i) { return { date: d, target: ts[i] === '' ? null : +ts[i], label: ls[i].trim() }; }).filter(function (c) { return c.date; });
       var i = state.goals.findIndex(function (x) { return x.id === g.id; });
       if (i >= 0) state.goals[i] = g; else state.goals.push(g);
+      if (Cloud.user && canEdit(g)) {
+        if (!g.ownerId) { g.ownerId = me(); g.role = 'owner'; g.people = {}; g.people[me()] = { role: 'owner', logs: g.logs, restDays: g.restDays }; }
+        Cloud.queue({ t: 'deadline', id: g.id, row: Cloud.toRow(g) });
+      }
       state.currentId = g.id; ui.editing = null; ui.tab = 'today'; ui.calMonth = null;
       save(); render(); scheduleNotifications();
     });
@@ -302,6 +351,7 @@
 
   // ---------- day sheet ----------
   function renderSheet(g, s) {
+    var logOK = canLog(current());
     var key = ui.sheet, d = E.keyToDay(key), p = s.plan;
     var targets = E.dayTargets(p, s.today), t = targets[d] || 0, logged = +(g.logs[key] || 0);
     var standing = (g.offDays || []).indexOf(E.parts(d).dow) >= 0, rest = !!(g.restDays || {})[key];
@@ -309,8 +359,8 @@
     return '<div class="sheet-bg" data-act="close"></div><div class="sheet" role="dialog" aria-label="' + esc(longDate(key)) + '">' +
       '<h2>' + esc(longDate(key)) + '</h2><p class="muted">Day ' + fmt(d - p.s + 1) + ' · ' +
       (standing ? 'Always off' : rest ? 'Day off' : (future ? 'Planned target ' : 'Target ') + fmt(t) + ' ' + esc(unit(g))) + '</p>' +
-      (future ? '' : '<form data-act="setday" data-key="' + key + '"><label>Total for this day<input id="dayval" type="number" inputmode="decimal" min="0" step="any" value="' + (logged || '') + '" placeholder="0"></label><div class="btns"><button class="primary" type="submit">Save</button></div></form>') +
-      (standing ? '' : '<div class="btns"><button class="ghost" data-act="rest-toggle" data-key="' + key + '">' + (rest ? 'Put this day back on' : 'Take this day off') + '</button></div>') +
+      (future || !logOK ? '' : '<form data-act="setday" data-key="' + key + '"><label>Total for this day<input id="dayval" type="number" inputmode="decimal" min="0" step="any" value="' + (logged || '') + '" placeholder="0"></label><div class="btns"><button class="primary" type="submit">Save</button></div></form>') +
+      (standing || !logOK ? '' : '<div class="btns"><button class="ghost" data-act="rest-toggle" data-key="' + key + '">' + (rest ? 'Put this day back on' : 'Take this day off') + '</button></div>') +
       '<div class="btns"><button class="link" data-act="close">Close</button></div></div>';
   }
 
@@ -319,9 +369,10 @@
     var g = current(), k = E.localTodayKey();
     if (!(n > 0)) return;
     var before = g.logs[k];
+    if (!canLog(g)) return;
     g.logs[k] = Math.round(((+before || 0) + n) * 100) / 100;
-    save();
-    toast('Added ' + fmt(n) + ' ' + unit(g), function () { if (before == null) delete g.logs[k]; else g.logs[k] = before; save(); });
+    save(); sync({ t: 'log', id: g.id, day: k, amount: g.logs[k] });
+    toast('Added ' + fmt(n) + ' ' + unit(g), function () { if (before == null) delete g.logs[k]; else g.logs[k] = before; save(); sync({ t: 'log', id: g.id, day: k, amount: +before || 0 }); });
     render(); scheduleNotifications();
   }
   function toast(text, undo) {
@@ -344,14 +395,16 @@
     else if (a === 'close') { ui.sheet = null; ui.period = null; render(); }
     else if (a === 'period') { ui.period = +b.getAttribute('data-i'); render(); }
     else if (a === 'add-sub') { ui.editing = clone(g); ui.tab = 'edit'; render(); var fs = document.getElementById('subs'); if (fs) fs.scrollIntoView({ block: 'start' }); }
-    else if (a === 'rest-toggle') { var k = b.getAttribute('data-key'); setRest(g, k, !g.restDays[k]); save(); render(); }
+    else if (a === 'rest-toggle') { if (!canLog(g)) return; var k = b.getAttribute('data-key'); setRest(g, k, !g.restDays[k]); save(); sync({ t: 'rest', id: g.id, rest: g.restDays }); render(); }
+    else if (a === 'who') { ui.who = b.getAttribute('data-u') || null; ui.whoGoal = g.id; ui.calMonth = null; render(); window.scrollTo(0, 0); }
     else if (a === 'cal') { var m = ui.calMonth[1] + +b.getAttribute('data-d'), y = ui.calMonth[0]; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } ui.calMonth = [y, m]; render(); }
-    else if (a === 'pick') { state.currentId = b.getAttribute('data-id'); save(); ui.tab = 'today'; render(); }
+    else if (a === 'pick') { state.currentId = b.getAttribute('data-id'); ui.who = null; save(); ui.tab = 'today'; render(); }
     else if (a === 'edit') { ui.editing = clone(g); ui.tab = 'edit'; render(); }
     else if (a === 'new') { ui.editing = newGoal(); ui.tab = 'edit'; render(); }
     else if (a === 'delete') {
       if (ui.armDelete !== g.id) { ui.armDelete = g.id; b.textContent = 'Tap again to delete "' + (g.name || 'this goal') + '" and all its logs'; return; }
       ui.armDelete = null;
+      if (shared(g)) Cloud.queue({ t: 'delete', id: g.id });
       state.goals = state.goals.filter(function (x) { return x.id !== g.id; }); state.currentId = null; ui.tab = 'today'; save(); render();
     }
     else if (a === 'rem-add') { g.reminders = (g.reminders || []).concat(['12:00']); save(); render(); }
@@ -372,14 +425,18 @@
     if (a === 'log') { var v = parseFloat(document.getElementById('amount').value); if (v > 0) { addToday(v); ui.focusAmount = false; } }
     if (a === 'setday') {
       var k = f.getAttribute('data-key'), val = parseFloat(document.getElementById('dayval').value);
+      if (!canLog(g)) return;
       if (val > 0) g.logs[k] = val; else delete g.logs[k];
+      sync({ t: 'log', id: g.id, day: k, amount: val > 0 ? val : 0 });
       ui.sheet = null; save(); toast('Saved ' + shortDate(k)); render(); scheduleNotifications();
     }
     if (a === 'offrange') {
       var fd = new FormData(f), mode = e.submitter ? e.submitter.value : 'off';
       var from = E.keyToDay(fd.get('from')), to = E.keyToDay(fd.get('to'));
       if (to < from) { var x = from; from = to; to = x; }
+      if (!canLog(g)) return;
       for (var d = from; d <= to; d++) setRest(g, E.dayToKey(d), mode === 'off');
+      sync({ t: 'rest', id: g.id, rest: g.restDays });
       save(); toast((mode === 'off' ? 'Took off ' : 'Put back ') + plural(to - from + 1, 'day')); render();
     }
   });
@@ -470,5 +527,10 @@
   setInterval(function () { var k = E.localTodayKey(); if (k !== lastKey) { lastKey = k; if (ui.tab !== 'edit' && !ui.sheet) render(); scheduleNotifications(); } }, 60000);
   if (navigator.storage && navigator.storage.persist && !framed) navigator.storage.persist().catch(function () {});
   if ('serviceWorker' in navigator && location.protocol !== 'file:' && !framed) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (window.DeadlineCloud) window.DeadlineCloud.init({
+    state: function () { return state; }, save: save, render: function () { if (ui.tab !== 'edit') render(); }, toast: function (t) { toast(t); },
+    replaceGoals: function (goals) { state.goals = goals; if (!goals.some(function (x) { return x.id === state.currentId; })) state.currentId = goals[0] ? goals[0].id : null; save(); },
+    pick: function (id) { state.currentId = id; ui.tab = 'today'; ui.who = null; save(); render(); }
+  });
   render(); scheduleNotifications();
 })();

@@ -220,3 +220,18 @@ input:focus, select:focus { border-color: var(--laser); box-shadow: 0 0 0 1px va
   .p1, .p2, .ribbon path { animation: none; stroke-dashoffset: 0; }
   .bar i, #rail i, .ring-fg { transition: none; }
 }
+
+/* ---------- sharing ---------- */
+.viewing { position: sticky; top: calc(var(--safe-t) + 66px); z-index: 4; margin: 0 14px; padding: 8px 12px; background: rgba(255, 42, 58, .12); border: 1px solid rgba(255, 42, 58, .4); border-radius: var(--r); font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.team .mate { display: block; }
+.mate-top, .mate-sub { display: flex; justify-content: space-between; gap: 10px; }
+.mate-top .n { font: 700 18px var(--head); }
+.mate .bar { margin: 8px 0 6px; }
+.mate.cur b { color: var(--laser); }
+.bad-t { color: var(--bad); }
+.person { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+h3.sub { margin-top: 16px; color: var(--muted); font-size: 12px; }
+.linkbox { margin-top: 12px; padding: 12px; border: 1px solid rgba(255, 42, 58, .4); border-radius: var(--r); background: rgba(255, 42, 58, .06); }
+.linkbox input { font-size: 14px; }
+.invite-row { margin: 8px 0 0; }
+.auth .form label { color: var(--muted); }
