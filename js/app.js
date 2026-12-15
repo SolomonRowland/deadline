@@ -54,10 +54,7 @@
 
   // ---------- brand ----------
   function brand() {
-    return '<div class="brand"><svg class="brand-ico" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="44" fill="#060608"/>' +
-      '<circle cx="100" cy="100" r="62" fill="none" stroke="#3a1015" stroke-width="12"/>' +
-      '<path d="M100 38 A62 62 0 1 1 47 132" fill="none" stroke="#ff2a3a" stroke-width="12" stroke-linecap="round"/>' +
-      '<circle cx="47" cy="132" r="9" fill="#fff"/><text x="101" y="128" font-family="Chakra Petch, sans-serif" font-weight="700" font-size="80" fill="#fff" stroke="#fff" stroke-width="2" text-anchor="middle">D</text></svg>' +
+    return '<div class="brand">' +
       '<span class="wordmark">DEAD<b>LINE</b></span></div>';
   }
   window.deadlineBrand = brand;
