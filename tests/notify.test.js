@@ -129,6 +129,37 @@ test('notify job sends what is due, remembers it, and forgets expired phones', a
   assert.deepStrictEqual(db.forgotten, ['p3']);
 });
 
+test('every phone gets its messages at its own local time, in any time zone, through a clock change', async () => {
+  const zones = ['America/Chicago', 'America/Los_Angeles', 'America/New_York', 'Europe/London', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland', 'Pacific/Honolulu'];
+  const prefs = { morning: '08:00', evening: '20:00', weekly: '19:00', weeklyDay: 0 };
+  const subs = zones.map((tz) => ({ endpoint: tz, user_id: 'u', time_zone: tz, prefs, last_sent: {} }));
+  const state = { subs, goals: { u: [goal({ start: '2027-03-01', end: '2027-04-30' })] } };
+  const db = fakeDb(state), got = [];
+  db.saveLastSent = async (e, l) => { subs.find((s) => s.endpoint === e).last_sent = l; };
+  const send = async (sub, m) => { got.push({ tz: sub.time_zone, kind: m.kind, local: N.localNow(sub.time_zone, now) }); return 'sent'; };
+  let now;
+  // Every 15 minutes for 5 days around the US clock change (March 14, 2027), like the real schedule.
+  for (let t = Date.parse('2027-03-11T00:00:00Z'); t < Date.parse('2027-03-16T00:00:00Z'); t += 15 * 60000) {
+    now = new Date(t);
+    await Server.notifyAll(E, N, db, send, now);
+  }
+  const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  for (const tz of zones) {
+    const mine = got.filter((x) => x.tz === tz);
+    const mornings = mine.filter((x) => x.kind === 'morning');
+    const days = mornings.map((x) => x.local.key);
+    assert.strictEqual(new Set(days).size, days.length, tz + ': one morning per day');
+    assert.ok(mornings.length >= 4, tz + ': a morning every day (' + mornings.length + ')');
+    // The first day can catch up late (the run starts mid-morning in some zones), as the 3-hour window allows.
+    mornings.slice(1).forEach((x) => assert.ok(x.local.minutes >= 480 && x.local.minutes < 495, tz + ' morning at ' + hhmm(x.local.minutes) + ' local'));
+    mine.filter((x) => x.kind === 'evening').slice(1).forEach((x) => assert.ok(x.local.minutes >= 1200 && x.local.minutes < 1215, tz + ' evening at ' + hhmm(x.local.minutes)));
+    const weekly = mine.filter((x) => x.kind === 'weekly');
+    assert.strictEqual(weekly.length, 1, tz + ': one weekly recap');
+    assert.strictEqual(weekly[0].local.dow, 0, tz + ': weekly recap on its own Sunday');
+    assert.ok(weekly[0].local.minutes >= 1140 && weekly[0].local.minutes < 1155, tz + ' weekly at ' + hhmm(weekly[0].local.minutes));
+  }
+});
+
 test('team ping goes to teammates who want it, never the person logging', async () => {
   const state = {
     rows: { d1: { id: 'd1', name: '100K', unit: 'push-ups', target: 100000, start_date: '2027-01-01', end_date: '2027-12-31' } },

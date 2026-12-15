@@ -522,7 +522,7 @@
   }
 
   D.views = {
-    icon: icon, brand: brand, bar: bar, header: header, nav: nav, viewingBanner: viewingBanner, toast: toast,
+    icon: icon, logoMark: logoMark, brand: brand, bar: bar, header: header, nav: nav, viewingBanner: viewingBanner, toast: toast,
     today: today, team: team, calendar: calendar, plan: plan, goalsList: goalsList, goalPage: goalPage, reminderSheet: reminderSheet, editor: editor, customRow: customRow,
     daySheet: daySheet, periodSheet: periodSheet, switchSheet: switchSheet, chartTip: chartTip, moment: moment
   };

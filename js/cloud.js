@@ -78,10 +78,10 @@
       C.user = s ? s.user : null;
       if (C.user) { lsSet(LOCAL, null); loadCache(); }
       C.ready = true; app.render();
-      if (C.user) afterAuth();
+      if (C.user) { afterAuth(); syncZone(); }
     }, function () { C.ready = true; app.render(); });
     window.addEventListener('online', function () { flush(); pull(); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden && C.user) { flush(); pull(); } });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && C.user) { flush(); pull(); syncZone(); } });
     setInterval(function () { if (C.user && !document.hidden) pull(); }, 60000);
   }
 
@@ -298,35 +298,45 @@
     else what = '<b>' + esc(inv.owner) + '</b> invited you to take on <b>' + esc(inv.deadline || 'a deadline') + '</b> with them.';
     return '<section class="card soft"><p>' + what + ' ' + (C.auth.mode === 'up' ? 'Create an account to join.' : 'Sign in to join.') + '</p></section>';
   }
+  // Laid out like RP Manager's sign-in: logo on top, one form, a Create account / Sign in switch and one big button.
+  var AUTH_LEADS = { in: 'Sign in to see your goals, your plan and your team.', up: 'Your goals follow you to any phone or computer you sign in on.',
+    forgot: 'Enter your email and we\'ll send you a link to choose a new password.', newpass: 'Your phone can save the new password for next time.' };
   function renderAuth() {
-    var mode = C.auth.mode;
-    function link(to, label) { return '<button type="button" class="link" data-cloud="mode" data-mode="' + to + '">' + label + '</button>'; }
-    var h = '<main class="view auth"><section class="hero slim">' + D.views.brand() + '<h1>' + AUTH_TITLES[mode] + '</h1></section>';
-    if (C.joinCode && mode !== 'newpass') h += inviteNote();
-    h += '<form class="card form" data-cloud="auth">' +
-      (mode === 'up' ? '<label>Your name<input name="name" autocomplete="name" maxlength="60" required></label>' : '') +
-      (mode === 'newpass' ? '' : '<label>Email<input name="email" type="email" autocomplete="email" required></label>') +
-      (mode === 'forgot' ? '' : '<label>' + (mode === 'newpass' ? 'New password' : 'Password') +
-        '<input name="password" type="password" autocomplete="' + (mode === 'in' ? 'current-password' : 'new-password') + '" minlength="8" required></label>') +
-      '<div class="btns"><button class="primary" type="submit"' + (C.auth.busy ? ' disabled' : '') + '>' + AUTH_BUTTONS[mode] + '</button></div>' +
-      (C.auth.msg ? '<p class="err" role="alert">' + esc(C.auth.msg) + '</p>' : '');
-    if (mode !== 'newpass') {
-      h += '<div class="row-links">' + (mode === 'up' ? link('in', 'I have an account') : link('up', 'Create an account')) +
-        (mode === 'forgot' ? link('in', 'Back') : link('forgot', 'Forgot password')) + '</div>';
+    var mode = C.auth.mode, up = mode === 'up', pick = mode === 'in' || up;
+    function field(label, input) { return '<label class="field"><span>' + label + '</span>' + input + '</label>'; }
+    function pass(label, auto) {
+      return field(label, '<span class="passbox"><input name="password" type="password" autocomplete="' + auto + '" minlength="8" required' +
+        (auto === 'new-password' ? ' placeholder="At least 8 characters"' : '') + '><button type="button" class="peek" data-cloud="peek" aria-pressed="false" aria-label="Show password">Show</button></span>');
     }
-    h += '</form>';
-    if (!C.joinCode && mode !== 'newpass') h += '<p class="center"><button class="link" data-cloud="local">Use on this phone only, without an account</button></p>';
-    return h + '</main>';
+    var h = '<main class="view auth"><div class="login">' +
+      '<div class="login-logo">' + D.views.logoMark() + '<span class="wordmark">DEAD<b>LINE</b></span></div>' +
+      (mode === 'in' ? '' : '<h1>' + AUTH_TITLES[mode] + '</h1>') +
+      (C.joinCode && mode !== 'newpass' ? inviteNote() : '<p class="lead">' + AUTH_LEADS[mode] + '</p>') +
+      (C.auth.msg ? '<p class="' + (C.auth.info ? 'note' : 'err') + '" role="alert">' + esc(C.auth.msg) + '</p>' : '') +
+      '<form class="login-form" data-cloud="auth" novalidate>' +
+      (up ? field('Your name', '<input name="name" autocomplete="name" maxlength="60" placeholder="What teammates see" required>') : '') +
+      (mode === 'newpass' ? '' : field('Email', '<input name="email" type="email" inputmode="email" autocapitalize="off" autocomplete="username" placeholder="name@example.com" required>')) +
+      (mode === 'forgot' ? '' : pass(mode === 'newpass' ? 'New password' : 'Password', mode === 'in' ? 'current-password' : 'new-password')) +
+      (pick ? '<div class="authseg" role="group" aria-label="What would you like to do?">' +
+        '<button type="button" data-cloud="mode" data-mode="up" aria-pressed="' + up + '">Create account</button>' +
+        '<button type="button" data-cloud="mode" data-mode="in" aria-pressed="' + !up + '">Sign in</button></div>' : '') +
+      '<button class="primary big" type="submit"' + (C.auth.busy ? ' disabled' : '') + '>' + (C.auth.busy ? 'One moment…' : AUTH_BUTTONS[mode]) + '</button>' +
+      '</form>' +
+      (mode === 'in' ? '<button type="button" class="link center-link" data-cloud="mode" data-mode="forgot">Forgot your password?</button>' : '') +
+      (mode === 'forgot' ? '<button type="button" class="link center-link" data-cloud="mode" data-mode="in">Back to sign in</button>' : '') +
+      (!C.joinCode && mode !== 'newpass' ? '<button type="button" class="link center-link quiet" data-cloud="local">Use on this phone only, without an account</button>' : '') +
+      '</div></main>';
+    return h;
   }
   function submitAuth(form) {
     var fd = new FormData(form), mode = C.auth.mode;
     var email = String(fd.get('email') || '').trim(), password = String(fd.get('password') || ''), name = String(fd.get('name') || '').trim();
-    C.auth.busy = true; C.auth.msg = ''; C.app.render();
+    C.auth.busy = true; C.auth.msg = ''; C.auth.info = false; C.app.render();
     var work;
     if (mode === 'forgot') {
       work = C.sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl() }).then(function (r) {
         if (r.error) throw r.error;
-        C.auth.msg = 'If that email has an account, a reset link is on its way.';
+        C.auth.msg = 'If that email has an account, a reset link is on its way.'; C.auth.info = true;
       });
     } else if (mode === 'newpass') {
       work = C.sb.auth.updateUser({ password: password }).then(function (r) {
@@ -336,7 +346,7 @@
     } else if (mode === 'up') {
       work = C.sb.auth.signUp({ email: email, password: password, options: { data: { name: name }, emailRedirectTo: appUrl() + (C.joinCode ? '?join=' + C.joinCode : '') } }).then(function (r) {
         if (r.error) throw r.error;
-        if (!r.data.session) C.auth.msg = 'Check your email to confirm your account, then come back and sign in.';
+        if (!r.data.session) { C.auth.msg = 'Check your email to confirm your account, then come back and sign in.'; C.auth.info = true; }
       });
     } else {
       work = C.sb.auth.signInWithPassword({ email: email, password: password }).then(function (r) { if (r.error) throw r.error; });
@@ -353,6 +363,7 @@
   // ---------- push notifications ----------
   // One subscription per phone, saved in the account so the server can send to it.
   var PUSH = 'deadline.push';
+  var PUSH_TZ = 'deadline.pushTz';
   function pushReady() {
     return C.enabled && !!cfg.push && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
@@ -375,27 +386,35 @@
       });
     }).then(function (sub) {
       var row = { endpoint: sub.endpoint, user_id: C.user.id, p256dh: b64(sub.getKey('p256dh')), auth: b64(sub.getKey('auth')),
-        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', prefs: prefs, updated_at: new Date().toISOString() };
+        time_zone: zone(), prefs: prefs, updated_at: new Date().toISOString() };
       return C.sb.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' }).then(function (r) {
         if (r.error) throw r.error;
-        lsSet(PUSH, sub.endpoint);
+        lsSet(PUSH, sub.endpoint); lsSet(PUSH_TZ, row.time_zone);
       });
     });
   }
   function disablePush() {
     var endpoint = lsGet(PUSH);
-    lsSet(PUSH, null);
+    lsSet(PUSH, null); lsSet(PUSH_TZ, null);
     var removeRow = endpoint && C.sb ? C.sb.from('push_subscriptions').delete().eq('endpoint', endpoint) : Promise.resolve();
     var unsubscribe = 'serviceWorker' in navigator ? navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
       .then(function (sub) { return sub && sub.unsubscribe(); }) : Promise.resolve();
     return Promise.all([removeRow, unsubscribe]).catch(function () { /* already gone */ });
   }
+  function zone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
+  // Travelled since notifications were set up? Move them to the phone's new time zone.
+  function syncZone() {
+    var endpoint = lsGet(PUSH), tz = zone();
+    if (!endpoint || !C.user || lsGet(PUSH_TZ) === tz) return;
+    C.sb.from('push_subscriptions').update({ time_zone: tz, updated_at: new Date().toISOString() }).eq('endpoint', endpoint)
+      .then(function (r) { if (!r.error) lsSet(PUSH_TZ, tz); });
+  }
   // Settings changed on this phone: keep the server's copy the same. The time zone may have changed too.
   function savePushPrefs(prefs) {
     var endpoint = lsGet(PUSH);
     if (!endpoint || !C.user) return;
-    C.sb.from('push_subscriptions').update({ prefs: prefs, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', updated_at: new Date().toISOString() })
-      .eq('endpoint', endpoint).then(function (r) { if (r.error) C.app.toast(friendly(r.error)); });
+    C.sb.from('push_subscriptions').update({ prefs: prefs, time_zone: zone(), updated_at: new Date().toISOString() })
+      .eq('endpoint', endpoint).then(function (r) { if (r.error) C.app.toast(friendly(r.error)); else lsSet(PUSH_TZ, zone()); });
   }
   // Tell teammates. Several quick sets within a minute and a half go out as one message.
   var pings = {};
@@ -532,6 +551,11 @@
     if (!b || b.tagName === 'FORM') return;
     var act = b.getAttribute('data-cloud'), goalId = b.getAttribute('data-g');
     if (act === 'mode') { C.auth.mode = b.getAttribute('data-mode'); C.auth.msg = ''; C.app.render(); }
+    else if (act === 'peek') {
+      var input = b.parentNode.querySelector('input'), show = input.type === 'password';
+      input.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    }
     else if (act === 'local') { lsSet(LOCAL, '1'); C.app.render(); }
     else if (act === 'signin') { lsSet(LOCAL, null); C.auth.mode = 'in'; C.app.render(); }
     else if (act === 'signout') signOut();
