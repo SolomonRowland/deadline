@@ -46,6 +46,18 @@ function handle(db, req) {
       db.invites = db.invites.filter(x => x !== i);
       return { data: { deadline_id: i.deadline_id, owner_id: i.owner_id, role: i.role } };
     }
+    if (req.fn === 'delete_account') {
+      if (db.noDelete) return { error: { code: 'PGRST202', message: 'Could not find the function public.delete_account without parameters in the schema cache' } };
+      if (!uid) return { error: { message: 'Sign in first.' } };
+      const mine = db.deadlines.filter(d => d.owner_id === uid).map(d => d.id);
+      db.users = db.users.filter(u => u.id !== uid); db.profiles = db.profiles.filter(x => x.id !== uid);
+      db.deadlines = db.deadlines.filter(d => d.owner_id !== uid);
+      db.members = db.members.filter(m => m.user_id !== uid && !mine.includes(m.deadline_id));
+      db.logs = db.logs.filter(l => l.user_id !== uid && !mine.includes(l.deadline_id));
+      db.invites = db.invites.filter(i => i.owner_id !== uid);
+      db.account_shares = db.account_shares.filter(a => a.owner_id !== uid && a.member_id !== uid);
+      return { data: null };
+    }
     if (req.fn === 'join_deadline') {
       if (!visibleDeadline(db, uid, a.p_deadline)) return { error: { message: 'No access' } };
       const m = db.members.find(x => x.deadline_id === a.p_deadline && x.user_id === uid);

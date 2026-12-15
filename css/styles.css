@@ -528,3 +528,19 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .all-row.ok .all-bar i { background: var(--good); }
 .all-row.cur .all-text > b { color: var(--laser-text); }
 .all-row.loose .all-mark { border-color: var(--line-strong); }
+
+/* ---------- 21. Updates, What's new, guide pictures, delete account ---------- */
+.gear { position: relative; }
+.gear-dot, .update-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--laser); box-shadow: 0 0 0 2px var(--bg); }
+.gear-dot { position: absolute; top: 7px; right: 6px; }
+.update-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border-color: var(--laser-edge); margin-bottom: 4px; }
+.update-card .update-dot { flex: none; box-shadow: none; }
+.update-card > .icon { width: 18px; height: 18px; color: var(--muted); }
+.news-v { margin: 12px 0 4px; font: 600 13px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.news { margin: 0; padding-left: 18px; }
+.news li { margin: 4px 0; }
+.whatsnew .news-v:first-of-type { margin-top: 4px; }
+.guide-shot { margin: 14px auto 4px; max-width: 250px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); }
+.guide-shot img { display: block; width: 100%; height: auto; }
+.danger-btn { background: var(--bad); border-color: var(--bad); color: #fff; }
+.delete-card { border-color: var(--bad); }

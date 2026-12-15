@@ -102,3 +102,30 @@ exception when insufficient_privilege or check_violation then raise notice 'ok: 
 end $$;
 reset role;
 select 'ALL PUSH TESTS PASSED';
+
+-- ---------- delete my account ----------
+set role anon;
+do $$ begin
+  perform public.delete_account();
+  raise exception 'FAIL: deleted an account without signing in';
+exception when insufficient_privilege then raise notice 'ok: signed-out visitors cannot call delete_account';
+end $$;
+reset role;
+set role authenticated;
+select pg_temp.as_user('b');
+select public.delete_account();
+reset role;
+select pg_temp.expect((select count(*) from auth.users where id = '00000000-0000-0000-0000-00000000000b') = 0, 'delete_account removes the login');
+select pg_temp.expect((select count(*) from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 0, 'and the profile');
+select pg_temp.expect((select count(*) from public.members where user_id = '00000000-0000-0000-0000-00000000000b') = 0, 'and their place on shared goals');
+select pg_temp.expect((select count(*) from public.logs where user_id = '00000000-0000-0000-0000-00000000000b') = 0, 'and what they logged');
+select pg_temp.expect((select count(*) from public.push_subscriptions where user_id = '00000000-0000-0000-0000-00000000000b') = 0, 'and their phones');
+select pg_temp.expect((select count(*) from auth.users) = 4, 'nobody else is deleted');
+select pg_temp.expect((select count(*) from public.deadlines where id = '11111111-1111-1111-1111-111111111111') = 1, 'other people''s goals stay');
+set role authenticated;
+select pg_temp.as_user('a');
+select public.delete_account();
+reset role;
+select pg_temp.expect((select count(*) from public.deadlines where owner_id = '00000000-0000-0000-0000-00000000000a') = 0, 'an owner''s goals go with the account');
+select pg_temp.expect((select count(*) from public.logs where deadline_id = '11111111-1111-1111-1111-111111111111') = 0, 'with everything logged on them');
+select 'ALL DELETE ACCOUNT TESTS PASSED';

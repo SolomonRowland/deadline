@@ -105,3 +105,16 @@ The app works without this, but new goal types and extra numbers only sync betwe
 
 1. In Supabase, open **SQL Editor**, paste the whole of `supabase/upgrade-2.5.sql` and press **Run**. It is safe to run more than once.
 2. Open **Edge Functions**, open `notify`, replace its code with `supabase/functions/notify/index.ts` and deploy. Do the same for `team-ping`. This stops daily nudges for "Count the big ones" goals.
+
+## Upgrading to 2.7 (Delete my account)
+
+Run `supabase/upgrade-2.7.sql` once in the Supabase SQL Editor. It adds one function, `delete_account()`, which removes
+the signed-in person's login; every table cascades from `auth.users`, so their goals, logs, invites and phones go with it.
+Until it has been run, the Delete my account button says it isn't switched on yet and deletes nothing.
+
+## Releasing a new version
+
+Bump `APP_VERSION` in `js/settings.js`, the `version` in `version.json` (a test checks they match), `VERSION` in `sw.js`,
+and add an entry at the top of `WHATS_NEW` in `js/settings.js`. Open phones compare `version.json` with their own
+version and show a red dot on the gear when the server is newer. Help Center pictures are regenerated with
+`node tools/help_shots.js && python3 tools/help_shots.py`.

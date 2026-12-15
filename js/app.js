@@ -376,6 +376,8 @@
       try { localStorage.setItem('deadline.recapSeen', JSON.stringify(seen)); } catch (e) { /* this visit only */ }
       render();
     },
+    'news-close': function () { D.settings.markSeen(); render(); },
+    'update-now': function (b) { b.disabled = true; var t = b.querySelector('.set-text span'); if (t) t.textContent = 'Updating…'; updateNow(); },
     'export': function () { R.saveBackup(); }
   };
   document.addEventListener('click', function (e) {
@@ -509,6 +511,31 @@
     try { el.setSelectionRange(pos, pos); } catch (err) { /* not focused */ }
   });
 
+  // ---------- updates ----------
+  // Fetch the newest app files, then reload on the same screen. Used by pull-down and by the Update row in Settings.
+  function updateNow() {
+    var check = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistration().then(function (reg) { return reg && reg.update(); }) : Promise.resolve();
+    var wait = new Promise(function (done) { setTimeout(done, 4000); });
+    Promise.race([Promise.all([check, new Promise(function (done) { setTimeout(done, 600); })]), wait]).catch(function () {}).then(function () {
+      try { sessionStorage.setItem(RESUME, JSON.stringify({ tab: ui.tab === 'edit' ? 'today' : ui.tab, goalPage: ui.goalPage, page: ui.page })); } catch (e) { /* ignore */ }
+      location.reload();
+    });
+  }
+  // version.json is tiny and never cached. If it names a newer version than this code, show the dot on the gear.
+  var lastCheck = 0;
+  function checkVersion() {
+    if (R.framed || location.protocol === 'file:' || !window.fetch || Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
+    fetch('version.json?t=' + lastCheck, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var next = j && j.version && D.settings.newer(j.version, D.settings.APP_VERSION) ? String(j.version) : null;
+      if (next === (ui.update || null)) return;
+      ui.update = next;
+      if (ui.tab !== 'edit' && !ui.sheet) render();
+    }).catch(function () { /* offline: try again next time */ });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); });
+  setInterval(checkVersion, 30 * 60000);
+
   // ---------- pull down to update ----------
   // Pull down from the top of any screen: loads the newest version of the app and the latest from the account.
   var RESUME = 'deadline.resume', PULL_AT = 70;
@@ -545,12 +572,7 @@
       startY = null;
       if (dist < PULL_AT) { show(0, ''); return; }
       busy = true; $pull.classList.add('busy'); show(PULL_AT, 'Updating…');
-      var check = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistration().then(function (reg) { return reg && reg.update(); }) : Promise.resolve();
-      var wait = new Promise(function (done) { setTimeout(done, 4000); });
-      Promise.race([Promise.all([check, new Promise(function (done) { setTimeout(done, 600); })]), wait]).catch(function () {}).then(function () {
-        try { sessionStorage.setItem(RESUME, JSON.stringify({ tab: ui.tab, goalPage: ui.goalPage, page: ui.page })); } catch (e) { /* ignore */ }
-        location.reload();
-      });
+      updateNow();
     }
     document.addEventListener('touchend', end, { passive: true });
     document.addEventListener('touchcancel', function () { startY = null; show(0, ''); }, { passive: true });
@@ -567,6 +589,8 @@
     replaceGoals: S.replaceGoals,
     pick: function (id) { state.currentId = id; S.save(); go({ tab: 'today', page: null, who: null, report: false }); }
   });
+  D.settings.noteVersion(state.goals.length > 0);
   render();
+  checkVersion();
   R.schedule();
 })();

@@ -519,6 +519,43 @@
       form.reset(); C.app.toast('Password changed');
     }).catch(function (e) { C.app.toast(friendly(e)); });
   }
+  // Deleting the account is permanent, so it asks for the word DELETE first.
+  function deleteCard() {
+    if (!C.deleting) {
+      return '<section class="card"><button class="link danger" data-cloud="delete-start">Delete my account</button>' +
+        '<p class="muted small">Removes your account and everything in it for good.</p></section>';
+    }
+    return '<form class="card form delete-card" data-cloud="delete"><h2>Delete my account</h2>' +
+      '<p>This permanently deletes your account, every goal you own and everything you have logged. Goals you own disappear for the people you shared them with too. It can\'t be undone.</p>' +
+      '<p class="muted small">Want a copy first? Go back, open one of your goals and save its report, or use Backup.</p>' +
+      '<label>Type DELETE to confirm<input name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>' +
+      (C.deleteMsg ? '<p class="err small">' + esc(C.deleteMsg) + '</p>' : '') +
+      '<div class="btns"><button class="primary danger-btn" type="submit"' + (C.deleteBusy ? ' disabled' : '') + '>' + (C.deleteBusy ? 'Deleting' : 'Delete forever') + '</button>' +
+      '<button class="ghost" type="button" data-cloud="delete-cancel">Keep my account</button></div></form>';
+  }
+  function deleteAccount(form) {
+    if (C.deleteBusy) return;
+    if (String(new FormData(form).get('confirm') || '').trim().toUpperCase() !== 'DELETE') { C.deleteMsg = 'Type the word DELETE to confirm.'; C.app.render(); return; }
+    if (navigator.onLine === false) { C.deleteMsg = 'You\'re offline. Connect and try again.'; C.app.render(); return; }
+    C.deleteBusy = true; C.deleteMsg = ''; C.app.render();
+    C.sb.rpc('delete_account').then(function (r) {
+      if (r.error) throw r.error;
+      // The account is gone on the server. Clear this phone without trying to send anything else.
+      C.outbox = []; saveOutbox(); lsSet(KEEP, null);
+      var endpoint = lsGet(PUSH); lsSet(PUSH, null); lsSet(PUSH_TZ, null);
+      if (endpoint && 'serviceWorker' in navigator) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { return sub && sub.unsubscribe(); }).catch(function () { /* already gone */ });
+      return Promise.resolve(C.sb.auth.signOut({ scope: 'local' })).catch(function () { /* the session is already invalid */ }).then(function () {
+        C.deleting = false; C.deleteBusy = false; C.user = null; C.profiles = {};
+        afterAuth(); C.app.toast('Your account was deleted');
+      });
+    }).catch(function (e) {
+      var text = String((e && e.message) || '');
+      C.deleteBusy = false;
+      C.deleteMsg = /delete_account|schema cache|does not exist|PGRST202/i.test(text + ' ' + ((e && e.code) || ''))
+        ? 'Deleting accounts isn\'t switched on for this copy of Deadline yet.' : friendly(e);
+      C.app.render();
+    });
+  }
   function accountPage() {
     if (!C.enabled) {
       return '<section class="card"><h2>This phone only</h2><p class="muted">Everything you log is saved on this phone. Accounts and sharing aren\'t switched on for this copy of Deadline yet. ' +
@@ -540,7 +577,7 @@
       '<label>New password<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>' +
       '<div class="btns"><button class="ghost" type="submit">Change password</button></div></form>' +
       '<section class="card"><button class="link danger" data-cloud="signout">Sign out</button>' +
-      '<p class="muted small">Signing out removes your goals from this phone. They stay in your account.</p></section>';
+      '<p class="muted small">Signing out removes your goals from this phone. They stay in your account.</p></section>' + deleteCard();
   }
 
   // ---------- people and sharing ----------
@@ -634,6 +671,8 @@
     else if (act === 'local') { lsSet(LOCAL, '1'); C.app.render(); }
     else if (act === 'signin') { lsSet(LOCAL, null); C.auth.mode = 'in'; C.app.render(); }
     else if (act === 'signout') signOut();
+    else if (act === 'delete-start') { C.deleting = true; C.deleteMsg = ''; C.app.render(); var f = document.querySelector('.delete-card'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'center' }); }
+    else if (act === 'delete-cancel') { C.deleting = false; C.deleteMsg = ''; C.app.render(); }
     else if (act === 'sync') { Promise.resolve(flush()).then(pull).then(function () { C.app.toast(C.err ? 'Couldn\'t sync just now' : 'Everything is synced'); }); }
     else if (act === 'invite') createInvite(goalId, b.getAttribute('data-role'));
     else if (act === 'cancel-invite') cancelInvite(b.getAttribute('data-code'));
@@ -658,6 +697,7 @@
     if (!act) return;
     e.preventDefault();
     if (act === 'auth') submitAuth(e.target);
+    else if (act === 'delete') deleteAccount(e.target);
     else if (act === 'name') saveName(new FormData(e.target).get('name'));
     else if (act === 'password') savePassword(String(new FormData(e.target).get('password') || ''), e.target);
   });

@@ -3,7 +3,48 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.6';
+  var APP_VERSION = '2.7';
+  // Newest first. Shown once on Today after an update, and always under About.
+  var WHATS_NEW = [
+    { v: '2.7', items: ['A red dot on the gear when a new version is ready. Tap Update in Settings to get it.',
+      'Pictures in the Help Center guides.', 'Delete my account, under Settings then Account.'] },
+    { v: '2.6', items: ['All goals today: one card on Today with every goal you have running.',
+      'Cards and buttons are solid, so the background lines stay behind them.'] },
+    { v: '2.5', items: ['Three kinds of goal: add it up, train for the day, count the big ones.',
+      'Track up to two more numbers on any goal.', 'A completion report and certificate when you finish.'] }
+  ];
+  var SEEN = 'deadline.seenVersion';
+  function newer(a, b) { // is version a newer than b?
+    var x = String(a).split('.'), y = String(b).split('.');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (+x[i] || 0) - (+y[i] || 0); if (d) return d > 0; }
+    return false;
+  }
+  // Call once at start-up. Someone new sees nothing; someone who just updated gets the What's new card.
+  function noteVersion(hasGoals) {
+    var seen = null;
+    try { seen = localStorage.getItem(SEEN); } catch (e) { return; }
+    if (!seen && !hasGoals) { markSeen(); return; }
+    if (seen !== APP_VERSION) S.ui.whatsNew = seen || '0';
+  }
+  function markSeen() { S.ui.whatsNew = null; try { localStorage.setItem(SEEN, APP_VERSION); } catch (e) { /* this visit only */ } }
+  function newsList(since) {
+    return WHATS_NEW.filter(function (n) { return since == null || newer(n.v, since); }).map(function (n) {
+      return '<h3 class="news-v">Version ' + n.v + '</h3><ul class="news">' + n.items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>';
+    }).join('');
+  }
+  function whatsNewCard() {
+    if (!S.ui.whatsNew) return '';
+    var since = S.ui.whatsNew, body = newsList(since) || newsList(WHATS_NEW[1] ? WHATS_NEW[1].v : null);
+    // Coming from far back: the two newest versions are enough.
+    if (WHATS_NEW.filter(function (n) { return newer(n.v, since); }).length > 2) body = newsList(WHATS_NEW[2].v);
+    return '<section class="card recap whatsnew"><div class="card-head"><h2>What\'s new</h2>' +
+      '<button class="recap-x" data-act="news-close" aria-label="Dismiss">' + V.icon('close') + '</button></div>' + body + '</section>';
+  }
+  function updateCard() {
+    if (!S.ui.update) return '';
+    return '<button class="card update-card" data-act="update-now"><span class="update-dot"></span><span class="set-text"><b>Update ready</b>' +
+      '<span>Version ' + esc(S.ui.update) + ' is here. Tap to update.</span></span>' + V.icon('chevron') + '</button>';
+  }
 
   function row(page, iconName, title, subtitle) {
     return '<button class="set-row" data-act="page" data-page="' + page + '"><span class="set-icon">' + V.icon(iconName) + '</span>' +
@@ -17,7 +58,7 @@
     var deadlineRows = [];
     deadlineRows.push(row('people', 'people', 'People and sharing', D.cloud.peopleLine(goal)));
     if (S.canLog(goal)) deadlineRows.push(row('quick', 'plus', 'Quick-add buttons', quickButtons(goal).map(function (n) { return '+' + F.num(n); }).join('  ')));
-    return '<h1 class="page-title">Settings</h1>' +
+    return '<h1 class="page-title">Settings</h1>' + updateCard() +
       group(esc(goal.name || 'This goal'), deadlineRows) +
       group('Preferences', [
         row('notifications', 'bell', 'Notifications', notifyLine()),
@@ -125,7 +166,8 @@
   function aboutPage() {
     return '<section class="card about"><div class="login-logo about-logo">' + V.logoMark() + '</div>' + V.brand() + '<p class="tagline">' + V.tagline + '</p><p class="muted">Version ' + APP_VERSION + '</p>' +
       '<p>' + V.about + '</p>' +
-      '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p></section>';
+      '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p></section>' +
+      '<section class="card"><h2>What\'s new</h2>' + newsList(null) + '</section>';
   }
 
   // One Settings page with its back button. `goal` is the deadline on screen.
@@ -146,5 +188,5 @@
 
   function render(goal) { return S.ui.page && TITLES[S.ui.page] ? page(goal) : list(goal); }
 
-  D.settings = { render: render, APP_VERSION: APP_VERSION, quickButtons: quickButtons, DEFAULT_QUICK: DEFAULT_QUICK };
+  D.settings = { render: render, APP_VERSION: APP_VERSION, WHATS_NEW: WHATS_NEW, noteVersion: noteVersion, markSeen: markSeen, whatsNewCard: whatsNewCard, newer: newer, quickButtons: quickButtons, DEFAULT_QUICK: DEFAULT_QUICK };
 })();

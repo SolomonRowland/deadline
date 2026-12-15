@@ -64,7 +64,7 @@
   function header(goal) {
     var endYear = E.parts(E.keyToDay(goal.end)).y;
     return '<header class="top"><div class="top-row">' + brand() +
-      '<button class="gear' + (S.ui.tab === 'settings' ? ' on' : '') + '" data-act="tab" data-tab="settings" aria-label="Settings">' + icon('gear') + '</button></div>' +
+      '<button class="gear' + (S.ui.tab === 'settings' ? ' on' : '') + '" data-act="tab" data-tab="settings" aria-label="' + (S.ui.update ? 'Settings, update ready' : 'Settings') + '">' + icon('gear') + (S.ui.update ? '<span class="gear-dot"></span>' : '') + '</button></div>' +
       '<button class="goal-switch" data-act="switch" aria-label="Switch goal">' +
       '<span class="goal-name">' + esc(goal.name || 'My deadline') + ' <span class="caret">▾</span></span>' +
       '<span class="goal-sub">' + num(+goal.target) + ' ' + esc(F.unit(goal)) + ' by ' + esc(F.shortDate(goal.end)) + ', ' + endYear + '</span>' +
@@ -114,7 +114,7 @@
     return '<section class="card all-today"><div class="card-head"><h2>All goals today</h2><span class="pill' + (need ? '' : ' good') + '">' +
       (need ? num(need) + ' of ' + num(rows.length) + ' to do' : 'All covered') + '</span></div><ul class="list">' + rows.join('') + '</ul></section>';
   }
-  function today(goal, view, s) { return allToday(goal) + todayOne(goal, view, s); }
+  function today(goal, view, s) { return (D.settings ? D.settings.whatsNewCard() : '') + allToday(goal) + todayOne(goal, view, s); }
   function todayOne(goal, view, s) {
     var unit = esc(F.unit(view));
     if (s.status === 'before') {

@@ -1,5 +1,5 @@
 // Deadline offline cache. Bump VERSION whenever a file changes so phones pick up the update.
-var VERSION = 'deadline-v31';
+var VERSION = 'deadline-v32';
 var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/notify.js', './js/report.js', './js/pdf.js', './js/store.js', './js/views.js', './js/help.js', './js/reminders.js', './js/settings.js', './js/cloud.js', './js/app.js', './js/config.js', './vendor/supabase.js', './manifest.webmanifest', './img/smoke.webp', './fonts/chakra-petch-500.woff2', './fonts/chakra-petch-600.woff2', './fonts/chakra-petch-700.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {
@@ -12,7 +12,9 @@ self.addEventListener('activate', function (e) {
 });
 // Network first so updates arrive, cache when offline.
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; // Supabase calls go straight to the network
+  var url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Supabase calls go straight to the network
+  if (/\/version\.json$/.test(url.pathname)) return; // the update check always asks the server
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(function (res) {
     if (res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(e.request, copy); }); }
     return res;

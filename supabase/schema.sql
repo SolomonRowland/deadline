@@ -281,6 +281,18 @@ grant execute on function public.accept_invite(text) to authenticated;
 grant execute on function public.join_deadline(uuid) to authenticated;
 grant execute on function public.invite_info(text) to anon, authenticated;
 
+-- Delete my account (Settings, then Account). Removes the signed-in person's login; every table above
+-- points at auth.users with "on delete cascade", so their goals, logs, invites and phones go with it.
+create or replace function public.delete_account() returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Sign in first.'; end if;
+  delete from auth.users where id = me;
+end $$;
+revoke all on function public.delete_account() from public, anon;
+grant execute on function public.delete_account() to authenticated;
+
 -- ---------- push notifications ----------
 -- One row per phone that turned on notifications. Only its owner can see or change it.
 -- The notify and team-ping server functions read it with the service key.
