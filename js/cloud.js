@@ -275,7 +275,7 @@
   function needsAuth() { return C.enabled && C.ready && !C.user && lsGet(LOCAL) !== '1'; }
   function renderAuth() {
     var up = C.auth.mode === 'up', forgot = C.auth.mode === 'forgot', inv = C.joinInfo;
-    var h = '<main class="view auth"><section class="hero slim"><div class="kicker">Deadline</div><h1>' +
+    var h = '<main class="view auth"><section class="hero slim">' + (window.deadlineBrand ? window.deadlineBrand() : '') + '<h1>' +
       (forgot ? 'Reset password' : up ? 'Create your account' : 'Sign in') + '</h1></section>';
     if (C.joinCode) h += '<section class="card soft"><p>' + (inv ? '<b>' + esc(inv.owner) + '</b> invited you ' + (inv.account ? 'to see all their deadlines.' : 'to ' + (inv.role === 'viewer' ? 'watch' : 'take on') + ' <b>' + esc(inv.deadline || 'a deadline') + '</b>' + (inv.role === 'viewer' ? '.' : ' with them.')) : 'You\'ve been invited to a deadline.') + ' ' + (up ? 'Create an account to join.' : 'Sign in to join.') + '</p></section>';
     h += '<form class="card form" data-cloud="auth">' + (up ? '<label>Your name<input name="name" autocomplete="name" required></label>' : '') +

@@ -52,6 +52,16 @@
     };
   }
 
+  // ---------- brand ----------
+  function brand() {
+    return '<div class="brand"><svg class="brand-ico" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="44" fill="#060608"/>' +
+      '<circle cx="100" cy="100" r="62" fill="none" stroke="#3a1015" stroke-width="12"/>' +
+      '<path d="M100 38 A62 62 0 1 1 47 132" fill="none" stroke="#ff2a3a" stroke-width="12" stroke-linecap="round"/>' +
+      '<circle cx="47" cy="132" r="9" fill="#fff"/><text x="101" y="128" font-family="Chakra Petch, sans-serif" font-weight="700" font-size="80" fill="#fff" stroke="#fff" stroke-width="2" text-anchor="middle">D</text></svg>' +
+      '<span class="wordmark">DEAD<b>LINE</b></span></div>';
+  }
+  window.deadlineBrand = brand;
+
   // ---------- formatting ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, dec) {
@@ -83,7 +93,7 @@
     if (rail) { rail.hidden = s.status === 'before'; rail.firstChild.style.setProperty('--p', s.percent.toFixed(2) + '%'); }
     var body = ui.tab === 'calendar' ? renderCalendar(g, s) : ui.tab === 'plan' ? renderPlan(g, s) : ui.tab === 'more' ? renderMore(owner, s) : renderToday(g, s, owner);
     $app.innerHTML =
-      '<header class="top"><button class="goal-switch" data-act="tab" data-tab="more" aria-label="Goals and settings">' +
+      '<header class="top">' + brand() + '<button class="goal-switch" data-act="tab" data-tab="more" aria-label="Goals and settings">' +
       '<span class="goal-name">' + esc(g.name || 'My deadline') + '</span><span class="goal-sub">' + fmt(+g.target) + ' ' + esc(unit(g)) + ' by ' + esc(shortDate(g.end)) + ', ' + E.parts(E.keyToDay(g.end)).y + '</span></button></header>' +
       (whoFor(owner) && whoFor(owner) !== me() && ui.tab !== 'more' ? '<div class="viewing">Viewing <b>' + esc(Cloud.nameOf(whoFor(owner))) + '</b>\'s progress' + (doer(owner) ? ' <button class="link" data-act="who" data-u="">Back to mine</button>' : '') + '</div>' : '') +
       '<main class="view">' + body + '</main>' + renderNav() +
@@ -265,7 +275,7 @@
 
   function renderEditor(g, first) {
     var cad = {}; (g.cadences || []).forEach(function (c) { cad[c.type] = c; });
-    var h = '<main class="view editor"><section class="hero slim"><div class="kicker">' + (first ? 'Welcome to Deadline' : 'Edit goal') + '</div><h1>' + (first ? 'Set your deadline' : esc(g.name || 'Goal')) + '</h1></section>' +
+    var h = '<main class="view editor"><section class="hero slim">' + brand() + '<div class="kicker">' + (first ? 'New deadline' : 'Edit deadline') + '</div><h1>' + (first ? 'Set your deadline' : esc(g.name || 'Goal')) + '</h1></section>' +
       '<form id="ed" class="card form">' +
       '<label>Goal name<input name="name" value="' + esc(g.name) + '" required></label>' +
       '<div class="two"><label>Total<input name="target" type="number" inputmode="decimal" min="0" step="any" value="' + esc(g.target) + '" required></label>' +
