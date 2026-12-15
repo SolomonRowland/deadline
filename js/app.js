@@ -16,7 +16,7 @@
     try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.goals)) return s; } catch (e) { /* fresh start */ }
     return { goals: [], currentId: null };
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable: keep working in memory */ } }
   function current() {
     var g = state.goals.filter(function (x) { return x.id === state.currentId; })[0] || state.goals[0] || null;
     if (g) state.currentId = g.id;
@@ -327,7 +327,8 @@
     else if (a === 'edit') { ui.editing = clone(g); ui.tab = 'edit'; render(); }
     else if (a === 'new') { ui.editing = newGoal(); ui.tab = 'edit'; render(); }
     else if (a === 'delete') {
-      if (!confirm('Delete "' + (g.name || 'this goal') + '" and all its logs? Save a backup first if you might want it back.')) return;
+      if (ui.armDelete !== g.id) { ui.armDelete = g.id; b.textContent = 'Tap again to delete "' + (g.name || 'this goal') + '" and all its logs'; return; }
+      ui.armDelete = null;
       state.goals = state.goals.filter(function (x) { return x.id !== g.id; }); state.currentId = null; ui.tab = 'today'; save(); render();
     }
     else if (a === 'rem-add') { g.reminders = (g.reminders || []).concat(['12:00']); save(); render(); }
@@ -380,7 +381,9 @@
     saveFile(lines.join('\r\n'), 'deadline-reminders.ics', 'text/calendar');
   }
   function icsText(s) { return String(s).replace(/[\\;,]/g, function (c) { return '\\' + c; }).replace(/\n/g, '\\n'); }
+  var framed = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
   function saveFile(text, name, type) {
+    if (framed) { showText(name, text); return; }
     var blob = new Blob([text], { type: type });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
@@ -388,9 +391,21 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
 
+  // Inside a sandboxed preview downloads are blocked, so show the file's text with a Copy button instead.
+  function showText(name, text) {
+    var wrap = document.createElement('div');
+    wrap.innerHTML = '<div class="sheet-bg"></div><div class="sheet"><h2>' + esc(name) + '</h2><p class="muted small">Downloads are blocked in this preview. In the installed app this saves a file. You can copy the contents here.</p>' +
+      '<textarea readonly rows="8" style="width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px;font:12px ui-monospace,monospace"></textarea>' +
+      '<div class="btns"><button class="primary" type="button">Copy</button><button class="ghost" type="button">Close</button></div></div>';
+    wrap.querySelector('textarea').value = text;
+    var bs = wrap.querySelectorAll('button');
+    bs[0].onclick = function () { navigator.clipboard.writeText(text).then(function () { bs[0].textContent = 'Copied'; }, function () { wrap.querySelector('textarea').select(); }); };
+    bs[1].onclick = wrap.querySelector('.sheet-bg').onclick = function () { wrap.remove(); };
+    document.body.appendChild(wrap);
+  }
   function enableNotifications() {
     if (!('Notification' in window)) { toast('This browser can\'t show notifications. Use Add to calendar.'); render(); return; }
-    Notification.requestPermission().then(function () { render(); scheduleNotifications(); });
+    Promise.resolve(Notification.requestPermission()).catch(function () {}).then(function () { render(); scheduleNotifications(); });
   }
   var timers = [];
   function scheduleNotifications() {
@@ -420,8 +435,8 @@
     file.text().then(function (txt) {
       var s = JSON.parse(txt);
       if (!s || !Array.isArray(s.goals)) throw new Error('bad');
-      if (!confirm('Replace everything on this phone with this backup (' + s.goals.length + ' goal' + (s.goals.length === 1 ? '' : 's') + ')?')) return;
-      state = s; save(); ui.tab = 'today'; toast('Backup restored'); render();
+      var prev = state;
+      state = s; save(); ui.tab = 'today'; toast('Backup restored', function () { state = prev; save(); }); render();
     }).catch(function () { toast('That file isn\'t a Deadline backup.'); render(); });
   }
 
@@ -430,7 +445,7 @@
   var lastKey = E.localTodayKey();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !ui.sheet && ui.tab !== 'edit') { render(); scheduleNotifications(); } });
   setInterval(function () { var k = E.localTodayKey(); if (k !== lastKey) { lastKey = k; if (ui.tab !== 'edit' && !ui.sheet) render(); scheduleNotifications(); } }, 60000);
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+  if (navigator.storage && navigator.storage.persist && !framed) navigator.storage.persist().catch(function () {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && !framed) navigator.serviceWorker.register('sw.js').catch(function () {});
   render(); scheduleNotifications();
 })();
