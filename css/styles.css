@@ -1,6 +1,6 @@
 :root {
   --bg: #060608; --card: rgba(14, 14, 18, .74); --card2: rgba(255, 255, 255, .045); --line: rgba(255, 255, 255, .09);
-  --text: #F4F4F6; --muted: #8C8F99; --accent: #FF2A3A; --accent2: #FF4D5A; --laser: #FF2A3A;
+  --text: #F4F4F6; --muted: #C9CCD3; --accent: #FF2A3A; --accent2: #FF4D5A; --laser: #FF2A3A;
   --good: #3DE0A0; --warn: #F5B342; --bad: #FF5468; --rest: #3A3D46;
   --r: 6px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --head: "Chakra Petch", -apple-system, "Segoe UI", system-ui, sans-serif;
@@ -235,3 +235,14 @@ h3.sub { margin-top: 16px; color: var(--muted); font-size: 12px; }
 .linkbox input { font-size: 14px; }
 .invite-row { margin: 8px 0 0; }
 .auth .form label { color: var(--muted); }
+
+/* blank, clean form fields */
+.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.two input, .two label { min-width: 0; }
+input[type=date]:invalid::-webkit-datetime-edit { color: transparent; }
+input[type=date]:focus::-webkit-datetime-edit { color: var(--text); }
+input[type=checkbox], input[type=radio] { -webkit-appearance: none; appearance: none; background: var(--card2); border: 1px solid rgba(255, 255, 255, .25); border-radius: 4px; display: inline-grid; place-content: center; }
+input[type=radio] { border-radius: 50%; }
+input[type=checkbox]:checked, input[type=radio]:checked { background: var(--laser); border-color: var(--laser); box-shadow: 0 0 10px rgba(255, 42, 58, .6); }
+input[type=checkbox]:checked::after { content: ""; width: 10px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+input[type=radio]:checked::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }

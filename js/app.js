@@ -43,14 +43,12 @@
   function canLog(g) { return doer(g) && (!shared(g) || whoFor(g) === me()); }
   function sync(op) { if (shared(current())) Cloud.queue(op); }
 
+  // A new deadline starts completely blank: no dates, sub-deadlines, reminders or suggestions.
   function newGoal() {
-    var now = new Date(), y = now.getFullYear();
-    var start = now.getMonth() === 11 ? (y + 1) + '-01-01' : E.localTodayKey(now);
-    var end = now.getMonth() === 11 ? (y + 1) + '-12-31' : E.dayToKey(E.keyToDay(start) + 364);
     return {
-      id: uid(), name: '', unit: '', target: '', start: start, end: end,
-      cadences: [{ type: 'weekly' }, { type: 'monthly' }], weekStart: 1, custom: [], offDays: [],
-      restDays: {}, logs: {}, catchUp: 'spread', reminders: ['07:00', '19:00'], created: Date.now()
+      id: uid(), name: '', unit: '', target: '', start: '', end: '',
+      cadences: [], weekStart: null, custom: [], offDays: [],
+      restDays: {}, logs: {}, catchUp: null, reminders: [], created: Date.now(), isNew: true
     };
   }
 
@@ -269,23 +267,23 @@
     var cad = {}; (g.cadences || []).forEach(function (c) { cad[c.type] = c; });
     var h = '<main class="view editor"><section class="hero slim"><div class="kicker">' + (first ? 'Welcome to Deadline' : 'Edit goal') + '</div><h1>' + (first ? 'Set your deadline' : esc(g.name || 'Goal')) + '</h1></section>' +
       '<form id="ed" class="card form">' +
-      '<label>Goal name<input name="name" value="' + esc(g.name) + '" placeholder="e.g. 100K push-ups in 2027" required></label>' +
-      '<div class="two"><label>Total<input name="target" type="number" inputmode="decimal" min="0" step="any" value="' + esc(g.target) + '" placeholder="100000" required></label>' +
-      '<label>Counting<input name="unit" value="' + esc(g.unit) + '" placeholder="push-ups"></label></div>' +
+      '<label>Goal name<input name="name" value="' + esc(g.name) + '" required></label>' +
+      '<div class="two"><label>Total<input name="target" type="number" inputmode="decimal" min="0" step="any" value="' + esc(g.target) + '" required></label>' +
+      '<label>Counting<input name="unit" value="' + esc(g.unit) + '"></label></div>' +
       '<div class="two"><label>Start<input name="start" type="date" value="' + esc(g.start) + '" required></label>' +
       '<label>Deadline<input name="end" type="date" value="' + esc(g.end) + '" required></label></div>' +
       '<fieldset id="subs"><legend>Sub-deadlines</legend><p class="muted small">Pick any mix. Each one gets its own target, and your daily number works toward the nearest one.</p>' +
-      '<label class="check"><input type="checkbox" name="cad" value="days"' + (cad.days ? ' checked' : '') + '> Every <input class="inline" name="cadN" type="number" min="1" value="' + esc(cad.days ? cad.days.n : 5) + '"> days</label>' +
+      '<label class="check"><input type="checkbox" name="cad" value="days"' + (cad.days ? ' checked' : '') + '> Every <input class="inline" name="cadN" type="number" min="1" value="' + esc(cad.days ? cad.days.n : '') + '"> days</label>' +
       [['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['quarterly', 'Every quarter'], ['half', 'Halfway (Jun 30 & Dec 31)'], ['yearly', 'Every year (Dec 31)']].map(function (c) {
         return '<label class="check"><input type="checkbox" name="cad" value="' + c[0] + '"' + (cad[c[0]] ? ' checked' : '') + '> ' + c[1] + '</label>';
       }).join('') +
-      '<label class="row">Weeks start on <select name="weekStart"><option value="1"' + (g.weekStart !== 0 ? ' selected' : '') + '>Monday</option><option value="0"' + (g.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label></fieldset>' +
+      '<label class="row">Weeks start on <select name="weekStart">' + (g.weekStart == null ? '<option value="" selected></option>' : '') + '<option value="1"' + (g.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (g.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label></fieldset>' +
       '<fieldset><legend>Your own checkpoints</legend><p class="muted small">A date and, if you want, the total you want to have reached by then. Leave the total blank to use the even split.</p><div id="customs">' +
       (g.custom || []).map(customRow).join('') + '</div><button type="button" class="ghost" data-ed="add-custom">Add checkpoint</button></fieldset>' +
       '<fieldset><legend>Always off</legend><p class="muted small">Days you never plan to do it. You can also take single days off any time.</p><div class="dows">' +
       DOW.map(function (d, i) { return '<label class="dowbox"><input type="checkbox" name="off" value="' + i + '"' + ((g.offDays || []).indexOf(i) >= 0 ? ' checked' : '') + '><span>' + d + '</span></label>'; }).join('') + '</div></fieldset>' +
       '<fieldset><legend>When I fall short</legend>' +
-      '<label class="check"><input type="radio" name="catchUp" value="spread"' + (g.catchUp !== 'next' ? ' checked' : '') + '> Spread it over the rest of the period</label>' +
+      '<label class="check"><input type="radio" name="catchUp" value="spread"' + (g.catchUp === 'spread' ? ' checked' : '') + '> Spread it over the rest of the period</label>' +
       '<label class="check"><input type="radio" name="catchUp" value="next"' + (g.catchUp === 'next' ? ' checked' : '') + '> Add it all to my next day</label></fieldset>' +
       '<div class="btns"><button class="primary" type="submit">' + (first ? 'Start' : 'Save') + '</button>' + (first ? '' : '<button type="button" class="ghost" data-ed="cancel">Cancel</button>') + '</div>' +
       '<p class="err" id="ed-err"></p></form></main>';
@@ -293,7 +291,7 @@
   }
   function customRow(c) {
     c = c || {};
-    return '<div class="custom"><input type="date" name="cdate" value="' + esc(c.date || '') + '" aria-label="Checkpoint date"><input name="ctarget" type="number" inputmode="decimal" step="any" min="0" placeholder="Total by then" value="' + esc(c.target == null ? '' : c.target) + '"><input name="clabel" placeholder="Name (optional)" value="' + esc(c.label || '') + '"><button type="button" class="link danger" data-ed="del-custom" aria-label="Remove">✕</button></div>';
+    return '<div class="custom"><input type="date" name="cdate" value="' + esc(c.date || '') + '" aria-label="Checkpoint date"><input name="ctarget" type="number" inputmode="decimal" step="any" min="0" value="' + esc(c.target == null ? '' : c.target) + '"><input name="clabel" value="' + esc(c.label || '') + '"><button type="button" class="link danger" data-ed="del-custom" aria-label="Remove">✕</button></div>';
   }
   function bindEditor() {
     var f = document.getElementById('ed');
@@ -314,9 +312,11 @@
       var n = Math.max(1, Math.floor(+fd.get('cadN') || 1));
       g.cadences = fd.getAll('cad').map(function (t) { return t === 'days' ? { type: 'days', n: n } : { type: t }; })
         .sort(function (a, b) { return CADENCE_TYPES.indexOf(a.type) - CADENCE_TYPES.indexOf(b.type); });
-      g.weekStart = +fd.get('weekStart');
+      g.weekStart = fd.get('weekStart') === '0' ? 0 : 1;
+      delete g.isNew;
       g.offDays = fd.getAll('off').map(Number);
-      g.catchUp = fd.get('catchUp');
+      g.catchUp = fd.get('catchUp') === 'next' ? 'next' : 'spread';
+      if (fd.getAll('cad').indexOf('days') >= 0 && !(+fd.get('cadN') >= 1)) { err.textContent = 'Enter how many days for "Every _ days".'; return; }
       var ds = fd.getAll('cdate'), ts = fd.getAll('ctarget'), ls = fd.getAll('clabel');
       g.custom = ds.map(function (d, i) { return { date: d, target: ts[i] === '' ? null : +ts[i], label: ls[i].trim() }; }).filter(function (c) { return c.date; });
       var i = state.goals.findIndex(function (x) { return x.id === g.id; });

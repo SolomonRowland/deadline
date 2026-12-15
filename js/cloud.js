@@ -278,7 +278,7 @@
     var h = '<main class="view auth"><section class="hero slim"><div class="kicker">Deadline</div><h1>' +
       (forgot ? 'Reset password' : up ? 'Create your account' : 'Sign in') + '</h1></section>';
     if (C.joinCode) h += '<section class="card soft"><p>' + (inv ? '<b>' + esc(inv.owner) + '</b> invited you ' + (inv.account ? 'to see all their deadlines.' : 'to ' + (inv.role === 'viewer' ? 'watch' : 'take on') + ' <b>' + esc(inv.deadline || 'a deadline') + '</b>' + (inv.role === 'viewer' ? '.' : ' with them.')) : 'You\'ve been invited to a deadline.') + ' ' + (up ? 'Create an account to join.' : 'Sign in to join.') + '</p></section>';
-    h += '<form class="card form" data-cloud="auth">' + (up ? '<label>Your name<input name="name" autocomplete="name" required placeholder="What friends call you"></label>' : '') +
+    h += '<form class="card form" data-cloud="auth">' + (up ? '<label>Your name<input name="name" autocomplete="name" required></label>' : '') +
       '<label>Email<input name="email" type="email" autocomplete="email" required></label>' +
       (forgot ? '' : '<label>Password<input name="password" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" minlength="8" required></label>') +
       '<div class="btns"><button class="primary" type="submit"' + (C.auth.busy ? ' disabled' : '') + '>' + (forgot ? 'Send reset link' : up ? 'Create account' : 'Sign in') + '</button></div>' +
