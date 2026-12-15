@@ -69,11 +69,11 @@ You'll need the private keys file Claude gave you (`push-keys.md` in this projec
 
 **b. Deploy the two functions**
 1. Open **Edge Functions > Functions** and tap **Deploy a new function**, then **Via Editor**.
-2. Name it exactly `notify`.
+2. At the bottom left of the editor, set **Function name** to exactly `notify` before deploying. The name can't be changed afterwards (renaming later keeps the old address).
 3. Open https://github.com/SolomonRowland/deadline/blob/main/supabase/functions/notify/index.ts, tap **Copy raw file**, and replace everything in the editor with it.
 4. Tap **Deploy function**.
 5. On the function's **Details** page, turn **off** "Verify JWT with legacy secret" (also called Enforce JWT verification) and save. The schedule uses its own secret instead.
-6. Repeat steps 1 to 4 for a function named exactly `team-ping`, using `supabase/functions/team-ping/index.ts`. Leave its JWT setting **on**.
+6. Repeat steps 1 to 5 for a function named exactly `team-ping`, using `supabase/functions/team-ping/index.ts`. Turn its JWT setting **off** too: it checks the signed-in user itself, and newer Supabase projects sign sessions with keys the legacy check doesn't accept.
 
 **c. Start the schedule**
 1. Open **SQL Editor > New query**.
