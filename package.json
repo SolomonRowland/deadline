@@ -1,0 +1,13 @@
+{
+  "name": "deadline",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Goal and deadline tracker with sub-deadlines, days off and shared progress.",
+  "scripts": {
+    "start": "python3 -m http.server 8765",
+    "test": "node --test tests/*.test.js",
+    "test:app": "node tests/e2e/app.e2e.js",
+    "test:share": "node tests/e2e/sharing.e2e.js",
+    "test:db": "psql -v ON_ERROR_STOP=1 -f tests/sql/supabase-stub.sql -f supabase/schema.sql -f tests/sql/rls-test.sql"
+  }
+}

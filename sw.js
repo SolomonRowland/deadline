@@ -1,6 +1,6 @@
 // Deadline offline cache. Bump VERSION whenever a file changes so phones pick up the update.
-var VERSION = 'deadline-v7';
-var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/app.js', './js/cloud.js', './js/config.js', './vendor/supabase.js', './manifest.webmanifest',
+var VERSION = 'deadline-v8';
+var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/store.js', './js/views.js', './js/help.js', './js/reminders.js', './js/settings.js', './js/cloud.js', './js/app.js', './js/config.js', './vendor/supabase.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));

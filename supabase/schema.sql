@@ -189,7 +189,8 @@ create policy deadlines_delete on public.deadlines for delete to authenticated u
 drop policy if exists members_read on public.members;
 create policy members_read on public.members for select to authenticated using (public.can_view(deadline_id));
 drop policy if exists members_update on public.members;
-create policy members_update on public.members for update to authenticated using (user_id = auth.uid() or public.owns(deadline_id));
+create policy members_update on public.members for update to authenticated
+  using (user_id = auth.uid() or public.owns(deadline_id)) with check (user_id = auth.uid() or public.owns(deadline_id));
 -- Leave a deadline yourself, or the owner removes someone (the owner's own row stays).
 drop policy if exists members_delete on public.members;
 create policy members_delete on public.members for delete to authenticated using ((user_id = auth.uid() or public.owns(deadline_id)) and role <> 'owner');

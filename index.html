@@ -10,6 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Deadline">
+<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('deadline.theme') || 'black'); } catch (e) {}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -47,10 +48,16 @@
 </div>
 <div id="rail" aria-hidden="true"><i></i></div>
 <div id="app"></div>
+<div id="toast" aria-live="polite"></div>
 <noscript>Deadline needs JavaScript turned on.</noscript>
 <script src="vendor/supabase.js"></script>
 <script src="js/config.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/store.js"></script>
+<script src="js/views.js"></script>
+<script src="js/help.js"></script>
+<script src="js/reminders.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/app.js"></script>
 </body>

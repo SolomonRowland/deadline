@@ -1,4 +1,4 @@
-// Deadline accounts and sharing (Supabase). Loaded before app.js.
+// Deadline accounts, syncing and sharing (Supabase).
 // With no project set in js/config.js, the app runs on this phone only and this file stays idle.
 //
 // How syncing works: the server is the source of truth. Every change is applied on the phone
@@ -7,6 +7,7 @@
 // so nothing typed offline is lost or flickers back.
 (function () {
   'use strict';
+  var D = window.Deadline = window.Deadline || {};
   var cfg = window.DEADLINE_CLOUD || {};
   var OUT = 'deadline.outbox', CACHE = 'deadline.cloud', LOCAL = 'deadline.localOnly', JOIN = 'deadline.join';
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +26,7 @@
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
   }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function esc(s) { return D.fmt.esc(s); }
   function appUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
   function friendly(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
@@ -36,6 +37,11 @@
     if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.';
     if (isNetwork(e)) return 'Can\'t reach Deadline right now. Your changes are saved on this phone and will sync later.';
     return m || 'Something went wrong. Try again.';
+  }
+  // The sign-in ran out. Changes wait in the outbox until the person signs in again.
+  function isAuthError(e) {
+    var m = String((e && (e.message || e.code)) || '');
+    return (e && (e.status === 401 || e.code === 'PGRST301' || e.code === 'PGRST303')) || /jwt|token is expired|not authenticated|invalid claim/i.test(m);
   }
   function isNetwork(e) { var m = String((e && e.message) || e || ''); return /failed to fetch|network|load failed|fetch|timeout/i.test(m) || (typeof navigator !== 'undefined' && navigator.onLine === false); }
 
@@ -63,6 +69,8 @@
     C.sb.auth.onAuthStateChange(function (ev, s) {
       var u = (s && s.user) || null, changed = (u && u.id) !== (C.user && C.user.id);
       C.user = u;
+      // Arrived from a "reset password" email: ask for the new password before anything else.
+      if (ev === 'PASSWORD_RECOVERY') { C.auth.mode = 'newpass'; C.auth.msg = ''; app.render(); }
       if (C.ready && changed) afterAuth();
     });
     C.sb.auth.getSession().then(function (r) {
@@ -86,7 +94,7 @@
       if (!UUID.test(g.id)) g.id = uuid();
       g.ownerId = C.user.id; g.role = 'owner';
       queue({ t: 'deadline', id: g.id, row: toRow(g) }, true);
-      Object.keys(g.logs || {}).forEach(function (day) { queue({ t: 'log', id: g.id, day: day, amount: +g.logs[day] }, true); });
+      if (Object.keys(g.logs || {}).length) queue({ t: 'logs', id: g.id, days: JSON.parse(JSON.stringify(g.logs)) }, true);
       if (Object.keys(g.restDays || {}).length) queue({ t: 'rest', id: g.id, rest: g.restDays }, true);
     });
     if (local.length) { C.app.save(); C.app.toast('Moved ' + local.length + ' deadline' + (local.length === 1 ? '' : 's') + ' into your account'); }
@@ -126,6 +134,11 @@
     if (op.t === 'log') return op.amount > 0
       ? sb.from('logs').upsert({ deadline_id: op.id, user_id: me, day: op.day, amount: op.amount }, { onConflict: 'deadline_id,user_id,day' })
       : sb.from('logs').delete().match({ deadline_id: op.id, user_id: me, day: op.day });
+    if (op.t === 'logs') {
+      var rows = Object.keys(op.days).filter(function (day) { return +op.days[day] > 0; })
+        .map(function (day) { return { deadline_id: op.id, user_id: me, day: day, amount: +op.days[day] }; });
+      return rows.length ? sb.from('logs').upsert(rows, { onConflict: 'deadline_id,user_id,day' }) : Promise.resolve({});
+    }
     if (op.t === 'rest') return sb.from('members').update({ rest_days: op.rest }).match({ deadline_id: op.id, user_id: me });
     if (op.t === 'delete') return sb.from('deadlines').delete().eq('id', op.id);
     if (op.t === 'leave') return sb.from('members').delete().match({ deadline_id: op.id, user_id: me });
@@ -142,6 +155,7 @@
     }).then(function () { C.flushing = false; if (C.outbox.length) return flush(); C.lastSync = new Date(); }, function (e) {
       C.flushing = false;
       if (isNetwork(e)) { C.err = ''; return; }
+      if (isAuthError(e)) { C.err = 'Your sign-in ran out. Sign out and back in to sync. Your changes are safe on this phone.'; C.app.render(); return; }
       // The server refused it (no permission, or bad data): drop it so the rest can go, and say so.
       if (C.outbox[0] === op) C.outbox.shift();
       saveOutbox(); C.err = friendly(e); C.app.toast('Couldn\'t save a change: ' + C.err); C.app.render();
@@ -207,7 +221,7 @@
         start: r.start_date, end: r.end_date, cadences: r.cadences || [], weekStart: r.week_start, custom: r.custom || [],
         offDays: r.off_days || [], catchUp: r.catch_up, people: people,
         logs: (people[me] && people[me].logs) || {}, restDays: (mine && mine.rest_days) || {},
-        reminders: old.reminders || ['07:00', '19:00'], created: Date.parse(r.created_at) || 0
+        reminders: old.reminders || [], created: Date.parse(r.created_at) || 0
       };
     }).sort(function (a, b) { return a.created - b.created; });
   }
@@ -216,11 +230,12 @@
     C.outbox.forEach(function (op) {
       var g = by[op.id];
       if (op.t === 'deadline') {
-        if (!g) { g = by[op.id] = { id: op.id, ownerId: C.user.id, role: 'owner', logs: {}, restDays: {}, people: {}, reminders: ['07:00', '19:00'], created: Date.now() }; goals.push(g); }
+        if (!g) { g = by[op.id] = { id: op.id, ownerId: C.user.id, role: 'owner', logs: {}, restDays: {}, people: {}, reminders: [], created: Date.now() }; goals.push(g); }
         var r = op.row;
         Object.assign(g, { name: r.name, unit: r.unit, target: r.target, start: r.start_date, end: r.end_date, cadences: r.cadences, weekStart: r.week_start, custom: r.custom, offDays: r.off_days, catchUp: r.catch_up });
       } else if (!g) return;
       else if (op.t === 'log') { if (op.amount > 0) g.logs[op.day] = op.amount; else delete g.logs[op.day]; }
+      else if (op.t === 'logs') Object.keys(op.days).forEach(function (day) { g.logs[day] = +op.days[day]; });
       else if (op.t === 'rest') g.restDays = op.rest;
       else if (op.t === 'delete' || op.t === 'leave') { goals.splice(goals.indexOf(g), 1); delete by[op.id]; }
     });
@@ -271,113 +286,226 @@
     return C.sb.from('account_shares').delete().match({ owner_id: ownerId, member_id: memberId }).then(function () { pull(); });
   }
 
-  // ---------- auth screen ----------
-  function needsAuth() { return C.enabled && C.ready && !C.user && lsGet(LOCAL) !== '1'; }
+  // ---------- sign-in screen ----------
+  function needsAuth() { return C.enabled && C.ready && (C.auth.mode === 'newpass' || (!C.user && lsGet(LOCAL) !== '1')); }
+  var AUTH_TITLES = { in: 'Sign in', up: 'Create your account', forgot: 'Reset password', newpass: 'Choose a new password' };
+  var AUTH_BUTTONS = { in: 'Sign in', up: 'Create account', forgot: 'Send reset link', newpass: 'Save password' };
+  function inviteNote() {
+    var inv = C.joinInfo, what;
+    if (!inv) what = 'You\'ve been invited to a deadline.';
+    else if (inv.account) what = '<b>' + esc(inv.owner) + '</b> invited you to see all their deadlines.';
+    else if (inv.role === 'viewer') what = '<b>' + esc(inv.owner) + '</b> invited you to watch <b>' + esc(inv.deadline || 'a deadline') + '</b>.';
+    else what = '<b>' + esc(inv.owner) + '</b> invited you to take on <b>' + esc(inv.deadline || 'a deadline') + '</b> with them.';
+    return '<section class="card soft"><p>' + what + ' ' + (C.auth.mode === 'up' ? 'Create an account to join.' : 'Sign in to join.') + '</p></section>';
+  }
   function renderAuth() {
-    var up = C.auth.mode === 'up', forgot = C.auth.mode === 'forgot', inv = C.joinInfo;
-    var h = '<main class="view auth"><section class="hero slim">' + (window.deadlineBrand ? window.deadlineBrand() : '') + '<h1>' +
-      (forgot ? 'Reset password' : up ? 'Create your account' : 'Sign in') + '</h1></section>';
-    if (C.joinCode) h += '<section class="card soft"><p>' + (inv ? '<b>' + esc(inv.owner) + '</b> invited you ' + (inv.account ? 'to see all their deadlines.' : 'to ' + (inv.role === 'viewer' ? 'watch' : 'take on') + ' <b>' + esc(inv.deadline || 'a deadline') + '</b>' + (inv.role === 'viewer' ? '.' : ' with them.')) : 'You\'ve been invited to a deadline.') + ' ' + (up ? 'Create an account to join.' : 'Sign in to join.') + '</p></section>';
-    h += '<form class="card form" data-cloud="auth">' + (up ? '<label>Your name<input name="name" autocomplete="name" required></label>' : '') +
-      '<label>Email<input name="email" type="email" autocomplete="email" required></label>' +
-      (forgot ? '' : '<label>Password<input name="password" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" minlength="8" required></label>') +
-      '<div class="btns"><button class="primary" type="submit"' + (C.auth.busy ? ' disabled' : '') + '>' + (forgot ? 'Send reset link' : up ? 'Create account' : 'Sign in') + '</button></div>' +
-      (C.auth.msg ? '<p class="err">' + esc(C.auth.msg) + '</p>' : '') +
-      '<div class="row-links">' + (up ? '<button type="button" class="link" data-cloud="mode" data-mode="in">I have an account</button>' : '<button type="button" class="link" data-cloud="mode" data-mode="up">Create an account</button>') +
-      (forgot ? '<button type="button" class="link" data-cloud="mode" data-mode="in">Back</button>' : '<button type="button" class="link" data-cloud="mode" data-mode="forgot">Forgot password</button>') + '</div></form>' +
-      (C.joinCode ? '' : '<p class="center"><button class="link" data-cloud="local">Use on this phone only, without an account</button></p>') + '</main>';
-    return h;
+    var mode = C.auth.mode;
+    function link(to, label) { return '<button type="button" class="link" data-cloud="mode" data-mode="' + to + '">' + label + '</button>'; }
+    var h = '<main class="view auth"><section class="hero slim">' + D.views.brand() + '<h1>' + AUTH_TITLES[mode] + '</h1></section>';
+    if (C.joinCode && mode !== 'newpass') h += inviteNote();
+    h += '<form class="card form" data-cloud="auth">' +
+      (mode === 'up' ? '<label>Your name<input name="name" autocomplete="name" maxlength="60" required></label>' : '') +
+      (mode === 'newpass' ? '' : '<label>Email<input name="email" type="email" autocomplete="email" required></label>') +
+      (mode === 'forgot' ? '' : '<label>' + (mode === 'newpass' ? 'New password' : 'Password') +
+        '<input name="password" type="password" autocomplete="' + (mode === 'in' ? 'current-password' : 'new-password') + '" minlength="8" required></label>') +
+      '<div class="btns"><button class="primary" type="submit"' + (C.auth.busy ? ' disabled' : '') + '>' + AUTH_BUTTONS[mode] + '</button></div>' +
+      (C.auth.msg ? '<p class="err" role="alert">' + esc(C.auth.msg) + '</p>' : '');
+    if (mode !== 'newpass') {
+      h += '<div class="row-links">' + (mode === 'up' ? link('in', 'I have an account') : link('up', 'Create an account')) +
+        (mode === 'forgot' ? link('in', 'Back') : link('forgot', 'Forgot password')) + '</div>';
+    }
+    h += '</form>';
+    if (!C.joinCode && mode !== 'newpass') h += '<p class="center"><button class="link" data-cloud="local">Use on this phone only, without an account</button></p>';
+    return h + '</main>';
   }
-  function submitAuth(f) {
-    var fd = new FormData(f), email = String(fd.get('email') || '').trim(), pw = String(fd.get('password') || ''), name = String(fd.get('name') || '').trim();
+  function submitAuth(form) {
+    var fd = new FormData(form), mode = C.auth.mode;
+    var email = String(fd.get('email') || '').trim(), password = String(fd.get('password') || ''), name = String(fd.get('name') || '').trim();
     C.auth.busy = true; C.auth.msg = ''; C.app.render();
-    var p;
-    if (C.auth.mode === 'forgot') p = C.sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl() }).then(function (r) { if (r.error) throw r.error; C.auth.msg = 'If that email has an account, a reset link is on its way.'; });
-    else if (C.auth.mode === 'up') p = C.sb.auth.signUp({ email: email, password: pw, options: { data: { name: name }, emailRedirectTo: appUrl() + (C.joinCode ? '?join=' + C.joinCode : '') } }).then(function (r) {
-      if (r.error) throw r.error;
-      if (!r.data.session) C.auth.msg = 'Check your email to confirm your account, then come back and sign in.';
-    });
-    else p = C.sb.auth.signInWithPassword({ email: email, password: pw }).then(function (r) { if (r.error) throw r.error; });
-    p.catch(function (e) { C.auth.msg = friendly(e); }).then(function () { C.auth.busy = false; C.app.render(); });
+    var work;
+    if (mode === 'forgot') {
+      work = C.sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl() }).then(function (r) {
+        if (r.error) throw r.error;
+        C.auth.msg = 'If that email has an account, a reset link is on its way.';
+      });
+    } else if (mode === 'newpass') {
+      work = C.sb.auth.updateUser({ password: password }).then(function (r) {
+        if (r.error) throw r.error;
+        C.auth.mode = 'in'; C.app.toast('Password changed');
+      });
+    } else if (mode === 'up') {
+      work = C.sb.auth.signUp({ email: email, password: password, options: { data: { name: name }, emailRedirectTo: appUrl() + (C.joinCode ? '?join=' + C.joinCode : '') } }).then(function (r) {
+        if (r.error) throw r.error;
+        if (!r.data.session) C.auth.msg = 'Check your email to confirm your account, then come back and sign in.';
+      });
+    } else {
+      work = C.sb.auth.signInWithPassword({ email: email, password: password }).then(function (r) { if (r.error) throw r.error; });
+    }
+    work.catch(function (e) { C.auth.msg = friendly(e); }).then(function () { C.auth.busy = false; C.app.render(); });
   }
-  function signOut() { C.sb.auth.signOut().then(function () { C.user = null; afterAuth(); }); }
+  // Send anything still waiting before signing out, so it isn't lost with the outbox.
+  function signOut() {
+    Promise.resolve(flush()).then(function () { return C.sb.auth.signOut(); })
+      .catch(function () { /* signing out locally still works offline */ })
+      .then(function () { C.user = null; afterAuth(); });
+  }
 
-  // ---------- account and people sections (Goals tab) ----------
-  function renderAccount() {
-    if (!C.enabled) return '';
-    if (!C.user) return '<section class="card"><h2>Share deadlines</h2><p class="muted small">Sign in to sync across phones, invite people to your deadlines and see their progress.</p><div class="btns"><button class="primary" data-cloud="signin">Sign in or create an account</button></div></section>';
-    var h = '<section class="card"><h2>Your account</h2><p class="muted small">' + esc(C.user.email) + (C.outbox.length ? ' · ' + C.outbox.length + ' change' + (C.outbox.length === 1 ? '' : 's') + ' waiting to sync' : C.lastSync ? ' · synced' : '') + '</p>' +
-      (C.err ? '<p class="err small">' + esc(C.err) + '</p>' : '');
-    h += '<h3 class="sub">People who can see all your deadlines</h3><ul class="list">' + (C.shares.length ? C.shares.map(function (s) {
-      return '<li class="person"><span>' + esc(nameOf(s.member_id)) + '</span><button class="link danger" data-cloud="unshare" data-o="' + s.owner_id + '" data-m="' + s.member_id + '">Remove</button></li>';
-    }).join('') : '<li class="muted small">No one yet.</li>') + '</ul>';
-    var acc = C.invites.filter(function (i) { return !i.deadline_id; });
-    h += acc.map(inviteRow).join('') + inviteLinkBox(null) + '<div class="btns"><button class="ghost" data-cloud="invite" data-role="viewer">Invite to my account</button></div>';
-    if (C.sharedWithMe.length) h += '<h3 class="sub">Accounts shared with you</h3><ul class="list">' + C.sharedWithMe.map(function (s) {
-      return '<li class="person"><span>' + esc(nameOf(s.owner_id)) + '</span><button class="link danger" data-cloud="unshare" data-o="' + s.owner_id + '" data-m="' + s.member_id + '">Leave</button></li>';
-    }).join('') + '</ul>';
-    h += '<div class="btns"><button class="link" data-cloud="signout">Sign out</button></div></section>';
-    return h;
+  // ---------- account ----------
+  // One line for the Settings list.
+  function statusLine() {
+    if (!C.enabled) return 'Saved on this phone';
+    if (!C.user) return 'Not signed in';
+    return C.user.email + (C.outbox.length ? ' · ' + C.outbox.length + ' waiting to sync' : '');
   }
-  function inviteRow(i) {
-    if (C.inviteLink && C.inviteLink.code === i.code) return '';
-    return '<p class="small muted invite-row">Unused ' + (i.role === 'viewer' ? 'watch' : 'join') + ' link, good until ' + esc(new Date(i.expires_at).toLocaleDateString()) +
-      ' <button class="link" data-cloud="copy" data-url="' + esc(appUrl() + '?join=' + i.code) + '">Copy</button> <button class="link danger" data-cloud="cancel-invite" data-code="' + esc(i.code) + '">Cancel</button></p>';
+  function saveName(name) {
+    name = String(name || '').trim().slice(0, 60);
+    if (!name) return;
+    (C.profiles[C.user.id] = C.profiles[C.user.id] || { id: C.user.id, email: C.user.email }).name = name;
+    C.app.toast('Name saved'); C.app.render();
+    C.sb.from('profiles').update({ name: name }).eq('id', C.user.id).then(function (r) { if (r.error) C.app.toast(friendly(r.error)); });
+  }
+  function savePassword(password, form) {
+    C.sb.auth.updateUser({ password: password }).then(function (r) {
+      if (r.error) throw r.error;
+      form.reset(); C.app.toast('Password changed');
+    }).catch(function (e) { C.app.toast(friendly(e)); });
+  }
+  function accountPage() {
+    if (!C.enabled) {
+      return '<section class="card"><h2>This phone only</h2><p class="muted">Everything you log is saved on this phone. Accounts and sharing aren\'t switched on for this copy of Deadline yet. ' +
+        'Use Settings, then Backup, to keep a copy or move to a new phone.</p></section>';
+    }
+    if (!C.user) {
+      return '<section class="card"><h2>No account yet</h2><p class="muted">Sign in to sync across phones, invite people to your deadlines and see their progress. ' +
+        'Deadlines already on this phone move into the account.</p><div class="btns"><button class="primary" data-cloud="signin">Sign in or create an account</button></div></section>';
+    }
+    var profile = C.profiles[C.user.id] || {};
+    var sync = C.outbox.length ? C.outbox.length + ' change' + (C.outbox.length === 1 ? '' : 's') + ' waiting to sync' :
+      C.lastSync ? 'Synced at ' + C.lastSync.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Syncing';
+    return '<section class="card"><h2>Signed in</h2><p>' + esc(C.user.email) + '</p><p class="muted small">' + sync + '</p>' +
+      (C.err ? '<p class="err small">' + esc(C.err) + '</p>' : '') + '<div class="btns"><button class="ghost" data-cloud="sync">Sync now</button></div></section>' +
+      '<form class="card form" data-cloud="name"><h2>Your name</h2><p class="muted small">What teammates see on shared deadlines.</p>' +
+      '<label>Name<input name="name" value="' + esc(profile.name || '') + '" maxlength="60" autocomplete="name" required></label>' +
+      '<div class="btns"><button class="primary" type="submit">Save name</button></div></form>' +
+      '<form class="card form" data-cloud="password"><h2>Password</h2>' +
+      '<label>New password<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>' +
+      '<div class="btns"><button class="ghost" type="submit">Change password</button></div></form>' +
+      '<section class="card"><button class="link danger" data-cloud="signout">Sign out</button>' +
+      '<p class="muted small">Signing out removes your deadlines from this phone. They stay in your account.</p></section>';
+  }
+
+  // ---------- people and sharing ----------
+  var ROLE_NAMES = { owner: 'Owner', participant: 'Doing it', viewer: 'Watching' };
+  function inviteRow(invite) {
+    if (C.inviteLink && C.inviteLink.code === invite.code) return '';
+    return '<p class="small muted invite-row">Unused ' + (invite.role === 'viewer' ? 'watch' : 'join') + ' link, good until ' + esc(new Date(invite.expires_at).toLocaleDateString()) +
+      ' <button class="link" data-cloud="copy" data-url="' + esc(appUrl() + '?join=' + invite.code) + '">Copy</button>' +
+      ' <button class="link danger" data-cloud="cancel-invite" data-code="' + esc(invite.code) + '">Cancel</button></p>';
   }
   function inviteLinkBox(goalId) {
-    var L = C.inviteLink;
-    if (!L || L.goalId !== goalId) return '';
-    return '<div class="linkbox"><p class="small">Send this link by text. It works once, for 14 days.</p><input readonly value="' + esc(L.url) + '" onclick="this.select()">' +
-      '<div class="btns"><button class="primary" data-cloud="share" data-url="' + esc(L.url) + '">Share</button><button class="ghost" data-cloud="copy" data-url="' + esc(L.url) + '">Copy</button></div></div>';
+    var link = C.inviteLink;
+    if (!link || link.goalId !== goalId) return '';
+    return '<div class="linkbox"><p class="small">Send this link by text or email. It works once, for 14 days.</p>' +
+      '<input readonly value="' + esc(link.url) + '" aria-label="Invite link">' +
+      '<div class="btns"><button class="primary" data-cloud="share" data-url="' + esc(link.url) + '">Share</button>' +
+      '<button class="ghost" data-cloud="copy" data-url="' + esc(link.url) + '">Copy</button></div></div>';
   }
-  function renderPeople(g) {
-    if (!C.enabled || !C.user || !g.ownerId) return '';
-    var owner = g.ownerId === C.user.id, ids = Object.keys(g.people || {});
-    var roleName = { owner: 'Owner', participant: 'Doing it', viewer: 'Watching' };
-    var h = '<section class="card"><h2>People in this deadline</h2><ul class="list">' + ids.map(function (u) {
-      var p = g.people[u];
-      return '<li class="person"><span>' + esc(nameOf(u)) + ' <span class="muted small">' + (roleName[p.role] || '') + '</span></span>' +
-        (owner && u !== C.user.id ? '<button class="link danger" data-cloud="remove" data-g="' + g.id + '" data-u="' + u + '">Remove</button>' : '') + '</li>';
+  function person(name, note, button) {
+    return '<li class="person"><span>' + esc(name) + (note ? ' <span class="muted small">' + esc(note) + '</span>' : '') + '</span>' + (button || '') + '</li>';
+  }
+  // Who is in one deadline, plus its invite links.
+  function deadlinePeople(g) {
+    if (!g || !g.ownerId) return '';
+    var owner = g.ownerId === C.user.id;
+    var h = '<section class="card"><h2>' + esc(g.name || 'This deadline') + '</h2><ul class="list">' + Object.keys(g.people || {}).map(function (uid) {
+      return person(nameOf(uid), ROLE_NAMES[g.people[uid].role], owner && uid !== C.user.id
+        ? '<button class="link danger" data-cloud="remove" data-g="' + g.id + '" data-u="' + uid + '">Remove</button>' : '');
     }).join('') + '</ul>';
     if (owner) {
       h += C.invites.filter(function (i) { return i.deadline_id === g.id; }).map(inviteRow).join('') + inviteLinkBox(g.id) +
-        '<div class="btns"><button class="ghost" data-cloud="invite" data-g="' + g.id + '" data-role="participant">Invite: do it with me</button><button class="ghost" data-cloud="invite" data-g="' + g.id + '" data-role="viewer">Invite: just watch</button></div>';
+        '<p class="muted small">Invite someone to do this deadline alongside you, each with your own count, or to watch your progress.</p>' +
+        '<div class="btns"><button class="primary" data-cloud="invite" data-g="' + g.id + '" data-role="participant">Invite to do it with me</button>' +
+        '<button class="ghost" data-cloud="invite" data-g="' + g.id + '" data-role="viewer">Invite to watch</button></div>';
     } else if (g.role === 'account') {
-      h += '<p class="muted small">You can see this because ' + esc(nameOf(g.ownerId)) + ' shared their account with you.</p><div class="btns"><button class="primary" data-cloud="join" data-g="' + g.id + '">Join in and do it too</button></div>';
+      h += '<p class="muted small">You can see this because ' + esc(nameOf(g.ownerId)) + ' shared their account with you.</p>' +
+        '<div class="btns"><button class="primary" data-cloud="join" data-g="' + g.id + '">Join in and do it too</button></div>';
     } else {
       h += '<div class="btns"><button class="link danger" data-cloud="leave" data-g="' + g.id + '">Leave this deadline</button></div>';
     }
     return h + '</section>';
   }
+  // People who can see every deadline you own, and accounts shared with you.
+  function accountSharing() {
+    var h = '<section class="card"><h2>Your whole account</h2><p class="muted small">People here can see every deadline you own, including new ones. They can join any of them.</p><ul class="list">' +
+      (C.shares.length ? C.shares.map(function (s) {
+        return person(nameOf(s.member_id), '', '<button class="link danger" data-cloud="unshare" data-o="' + s.owner_id + '" data-m="' + s.member_id + '">Remove</button>');
+      }).join('') : '<li class="muted small">No one yet.</li>') + '</ul>' +
+      C.invites.filter(function (i) { return !i.deadline_id; }).map(inviteRow).join('') + inviteLinkBox(null) +
+      '<div class="btns"><button class="ghost" data-cloud="invite" data-role="viewer">Invite to my account</button></div></section>';
+    if (C.sharedWithMe.length) {
+      h += '<section class="card"><h2>Accounts shared with you</h2><ul class="list">' + C.sharedWithMe.map(function (s) {
+        return person(nameOf(s.owner_id), '', '<button class="link danger" data-cloud="unshare" data-o="' + s.owner_id + '" data-m="' + s.member_id + '">Leave</button>');
+      }).join('') + '</ul></section>';
+    }
+    return h;
+  }
+  function peoplePage(g) {
+    if (!C.enabled || !C.user) return accountPage();
+    return deadlinePeople(g) + accountSharing();
+  }
+  function peopleLine(g) {
+    if (!C.enabled) return 'Not switched on yet';
+    if (!C.user) return 'Sign in to invite people';
+    var count = g && g.people ? Object.keys(g.people).length : 1;
+    return count > 1 ? count + ' people in this deadline' : 'Invite people to join or watch';
+  }
 
-  // ---------- events ----------
+  // ---------- taps ----------
+  function copyLink(url) {
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(
+      function () { C.app.toast('Link copied'); },
+      function () { C.app.toast('Press and hold the link to copy it'); });
+  }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-cloud]'); if (!b || b.tagName === 'FORM') return;
-    var a = b.getAttribute('data-cloud');
-    if (a === 'mode') { C.auth.mode = b.getAttribute('data-mode'); C.auth.msg = ''; C.app.render(); }
-    else if (a === 'local') { lsSet(LOCAL, '1'); C.app.render(); }
-    else if (a === 'signin') { lsSet(LOCAL, null); C.app.render(); }
-    else if (a === 'signout') signOut();
-    else if (a === 'invite') createInvite(b.getAttribute('data-g'), b.getAttribute('data-role'));
-    else if (a === 'cancel-invite') cancelInvite(b.getAttribute('data-code'));
-    else if (a === 'copy') { var u = b.getAttribute('data-url'); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { C.app.toast('Link copied'); C.app.render(); }, function () { C.app.toast('Press and hold the link to copy it'); C.app.render(); }); }
-    else if (a === 'share') { var url = b.getAttribute('data-url'); if (navigator.share) navigator.share({ title: 'Deadline', text: 'Join me on Deadline', url: url }).catch(function () {}); else b.parentNode.parentNode.querySelector('input').select(); }
-    else if (a === 'remove') removeMember(b.getAttribute('data-g'), b.getAttribute('data-u'));
-    else if (a === 'unshare') removeShare(b.getAttribute('data-o'), b.getAttribute('data-m'));
-    else if (a === 'join') joinDeadline(b.getAttribute('data-g'));
-    else if (a === 'leave') {
+    var b = e.target.closest('[data-cloud]');
+    if (!b || b.tagName === 'FORM') return;
+    var act = b.getAttribute('data-cloud'), goalId = b.getAttribute('data-g');
+    if (act === 'mode') { C.auth.mode = b.getAttribute('data-mode'); C.auth.msg = ''; C.app.render(); }
+    else if (act === 'local') { lsSet(LOCAL, '1'); C.app.render(); }
+    else if (act === 'signin') { lsSet(LOCAL, null); C.auth.mode = 'in'; C.app.render(); }
+    else if (act === 'signout') signOut();
+    else if (act === 'sync') { Promise.resolve(flush()).then(pull).then(function () { C.app.toast(C.err ? 'Couldn\'t sync just now' : 'Everything is synced'); }); }
+    else if (act === 'invite') createInvite(goalId, b.getAttribute('data-role'));
+    else if (act === 'cancel-invite') cancelInvite(b.getAttribute('data-code'));
+    else if (act === 'copy') copyLink(b.getAttribute('data-url'));
+    else if (act === 'share') {
+      var url = b.getAttribute('data-url');
+      if (navigator.share) navigator.share({ title: 'Deadline', text: 'Join me on Deadline', url: url }).catch(function () { /* closed the share sheet */ });
+      else copyLink(url);
+    }
+    else if (act === 'remove') removeMember(goalId, b.getAttribute('data-u'));
+    else if (act === 'unshare') removeShare(b.getAttribute('data-o'), b.getAttribute('data-m'));
+    else if (act === 'join') joinDeadline(goalId);
+    else if (act === 'leave') {
       if (b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to leave'; return; }
-      var gid = b.getAttribute('data-g'); queue({ t: 'leave', id: gid }); C.app.replaceGoals(C.app.state().goals.filter(function (x) { return x.id !== gid; })); C.app.render();
+      queue({ t: 'leave', id: goalId });
+      C.app.replaceGoals(C.app.state().goals.filter(function (x) { return x.id !== goalId; }));
+      C.app.render();
     }
   });
   document.addEventListener('submit', function (e) {
-    if (e.target.getAttribute('data-cloud') !== 'auth') return;
-    e.preventDefault(); submitAuth(e.target);
+    var act = e.target.getAttribute('data-cloud');
+    if (!act) return;
+    e.preventDefault();
+    if (act === 'auth') submitAuth(e.target);
+    else if (act === 'name') saveName(new FormData(e.target).get('name'));
+    else if (act === 'password') savePassword(String(new FormData(e.target).get('password') || ''), e.target);
   });
 
-  window.DeadlineCloud = {
-    init: init, queue: queue, pull: pull, needsAuth: needsAuth, renderAuth: renderAuth, renderAccount: renderAccount, renderPeople: renderPeople,
-    toRow: toRow, nameOf: nameOf, uuid: uuid,
+  D.cloud = {
+    init: init, queue: queue, pull: pull, toRow: toRow, nameOf: nameOf, uuid: uuid,
+    needsAuth: needsAuth, renderAuth: renderAuth, accountPage: accountPage, peoplePage: peoplePage,
+    statusLine: statusLine, peopleLine: peopleLine,
     get enabled() { return C.enabled; }, get user() { return C.user; }, get ready() { return C.ready; }
   };
 })();

@@ -41,7 +41,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   expect(db.deadlines.length === 1 && db.logs.length === 1, 'deadline and log reach the server');
 
   // Invite Alex to do it together
-  await sam.click('[data-tab=more]');
+  await sam.click('[data-tab=settings]'); await sam.click('[data-page=people]');
   await sam.click('[data-cloud=invite][data-role=participant]');
   await sam.waitForSelector('.linkbox input');
   const link = await sam.inputValue('.linkbox input');
@@ -56,7 +56,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await alex.fill('input[name=name]', 'Alex'); await alex.fill('input[name=email]', 'alex@example.test'); await alex.fill('input[name=password]', 'password2');
   await alex.click('form[data-cloud=auth] button[type=submit]');
   await alex.waitForSelector('.log');
-  expect((await alex.textContent('.goal-name')) === '100K push-ups', 'Alex is in the shared deadline');
+  expect((await alex.textContent('.goal-name')).includes('100K push-ups'), 'Alex is in the shared deadline');
   await alex.fill('#amount', '450'); await alex.click('.log button');
   await alex.waitForTimeout(300);
   expect((await alex.textContent('.team')).includes('Sam'), 'Alex sees Sam on the team board');
@@ -77,7 +77,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   expect((await sam.textContent('.big')) === '300', 'back to Sam\'s own numbers');
 
   // Account invite: Jo can see all of Sam's deadlines and joins in
-  await sam.click('[data-tab=more]');
+  await sam.click('[data-tab=settings]'); await sam.click('[data-page=people]');
   await sam.click('[data-cloud=invite][data-role=viewer]:not([data-g])');
   await sam.waitForSelector('.linkbox input');
   const acc = await sam.inputValue('.linkbox input');
@@ -87,7 +87,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await jo.click('form[data-cloud=auth] button[type=submit]');
   await jo.waitForSelector('.top');
   expect(!(await jo.$('.log')), 'account viewer cannot log before joining');
-  await jo.click('[data-tab=more]');
+  await jo.click('[data-tab=settings]'); await jo.click('[data-page=people]');
   await jo.click('[data-cloud=join]');
   await jo.waitForTimeout(400);
   await jo.click('[data-tab=today]');

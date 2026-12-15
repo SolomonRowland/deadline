@@ -1,0 +1,393 @@
+// Deadline screens: Today, Calendar, Plan, the deadline form and the slide-up sheets.
+// Every function here returns an HTML string and changes nothing; app.js handles the taps.
+(function () {
+  'use strict';
+  var D = window.Deadline, E = D.engine, S = D.store, F = D.fmt;
+  var esc = F.esc, num = F.num;
+
+  // ---------- small pieces ----------
+  // Line icons, drawn on a 24x24 grid.
+  var ICONS = {
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
+    settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/>',
+    people: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a4.5 4.5 0 0 1 4.5 4.5"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 21h4"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    look: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+    save: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    chevron: '<path d="M9 5l7 7-7 7"/>'
+  };
+  function icon(name) {
+    return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+  }
+  // The app mark: a D inside a closing laser ring.
+  function logoMark() {
+    return '<svg class="icon mark" viewBox="0 0 200 200" aria-hidden="true">' +
+      '<circle cx="100" cy="100" r="74" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="18"/>' +
+      '<path d="M100 26A74 74 0 1 1 37 139" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>' +
+      '<circle class="mark-tip" cx="37" cy="139" r="13"/>' +
+      '<text class="mark-d" x="101" y="131" font-size="88" text-anchor="middle">D</text></svg>';
+  }
+  function brand() { return '<div class="brand"><span class="wordmark">DEAD<b>LINE</b></span></div>'; }
+
+  // A thin laser progress line. `percent` is 0-100.
+  function bar(percent, done, thick) {
+    var width = Math.max(0, Math.min(100, percent)).toFixed(1);
+    return '<div class="bar' + (done ? ' done' : '') + (thick ? ' thick' : '') + '"><i style="width:' + width + '%"></i></div>';
+  }
+  function ring(fraction, inner) {
+    var r = 54, around = 2 * Math.PI * r;
+    var gap = around * (1 - Math.max(0, Math.min(1, fraction)));
+    return '<div class="ring"><svg viewBox="0 0 128 128"><circle class="ring-bg" cx="64" cy="64" r="' + r + '"/>' +
+      '<circle class="ring-fg" cx="64" cy="64" r="' + r + '" stroke-dasharray="' + around.toFixed(1) + '" stroke-dashoffset="' + gap.toFixed(1) + '"/></svg>' +
+      '<div class="ring-in">' + inner + '</div></div>';
+  }
+  function paceText(aheadBy) {
+    if (Math.abs(aheadBy) < 0.5) return { text: 'On pace', cls: '' };
+    return aheadBy > 0 ? { text: num(Math.round(aheadBy)) + ' ahead', cls: 'good' } : { text: num(Math.round(-aheadBy)) + ' behind', cls: 'bad' };
+  }
+
+  // ---------- frame ----------
+  function header(goal) {
+    var endYear = E.parts(E.keyToDay(goal.end)).y;
+    return '<header class="top">' + brand() +
+      '<button class="goal-switch" data-act="switch" aria-label="Switch deadline">' +
+      '<span class="goal-name">' + esc(goal.name || 'My deadline') + ' <span class="caret">▾</span></span>' +
+      '<span class="goal-sub">' + num(+goal.target) + ' ' + esc(F.unit(goal)) + ' by ' + esc(F.shortDate(goal.end)) + ', ' + endYear + '</span>' +
+      '</button></header>';
+  }
+  function nav(tab) {
+    var tabs = [['today', 'Today', logoMark()], ['calendar', 'Calendar', icon('calendar')], ['plan', 'Plan', icon('flag')], ['settings', 'Settings', icon('settings')]];
+    return '<nav class="tabs">' + tabs.map(function (t) {
+      return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-tab="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></button>';
+    }).join('') + '</nav>';
+  }
+  // Shown while looking at a teammate's progress instead of your own.
+  function viewingBanner(goal) {
+    var who = S.viewedUser(goal);
+    if (!who || who === S.me()) return '';
+    return '<div class="viewing"><span>Viewing <b>' + esc(D.cloud.nameOf(who)) + '</b>\'s progress</span>' +
+      (S.takesPart(goal) ? '<button class="link" data-act="who" data-user="">Back to mine</button>' : '') + '</div>';
+  }
+  function toast(t) {
+    if (!t) return '';
+    return '<div class="toast" role="status">' + esc(t.text) + (t.undo ? ' <button data-act="undo">Undo</button>' : '') + '</div>';
+  }
+
+  // ---------- Today ----------
+  // `goal` is the deadline as stored; `view` is the same deadline with the viewed person's numbers.
+  function today(goal, view, s) {
+    var unit = esc(F.unit(view));
+    if (s.status === 'before') {
+      return '<section class="hero"><div class="kicker">Starts ' + esc(F.longDate(view.start)) + '</div>' +
+        '<div class="big">' + num(s.daysUntilStart) + '</div><div class="big-sub">' + (s.daysUntilStart === 1 ? 'day' : 'days') + ' to go</div></section>' +
+        '<section class="card"><p>Your first day\'s target will be <b>' + num(s.targets[s.plan.start]) + ' ' + unit + '</b>. ' +
+        'The Plan tab shows the checkpoints ahead.</p></section>';
+    }
+    var h = '<section class="hero"><div class="kicker">Day ' + num(Math.min(s.dayNum, s.totalDays)) + ' of ' + num(s.totalDays) + '</div>' +
+      '<div class="big">' + num(s.done) + '</div><div class="big-sub">' + unit + ' completed</div>' +
+      bar(s.percent, false, true) +
+      '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go</span></div></section>';
+    if (s.status === 'after') {
+      return h + '<section class="card"><h2>' + (s.remaining <= 0 ? 'You made it' : 'Deadline passed') + '</h2>' +
+        '<p>' + num(s.done) + ' of ' + num(s.target) + ' ' + unit + '. Start a new deadline from the name at the top.</p></section>' + statsCard(s);
+    }
+    h += todayCard(goal, s) + D.views.team(goal, s.todayKey);
+    s.periods.forEach(function (p, i) { h += periodCard(s, p, i); });
+    if (S.canEdit(goal)) h += '<button class="add-sub" data-act="add-sub">+ Add a sub-deadline</button>';
+    return h + statsCard(s);
+  }
+
+  function todayCard(goal, s) {
+    var inner, fraction = s.todayTarget ? s.doneToday / s.todayTarget : (s.doneToday ? 1 : 0);
+    if (s.isRest) {
+      inner = '<div class="ring-big">Rest</div><div class="ring-sub">' + (s.doneToday ? num(s.doneToday) + ' logged anyway' : 'day off') + '</div>';
+      fraction = 1;
+    } else if (s.todayLeft <= 0) {
+      inner = '<div class="ring-big">✓</div><div class="ring-sub">' + num(s.doneToday) + ' of ' + num(s.todayTarget) + '</div>';
+    } else {
+      inner = '<div class="ring-big">' + num(s.todayLeft) + '</div><div class="ring-sub">left of ' + num(s.todayTarget) + '</div>';
+    }
+    var pace = paceText(s.aheadBy);
+    var h = '<section class="card today"><div class="card-head"><h2>Today</h2>' +
+      (s.dayNum > 1 ? '<span class="pill ' + pace.cls + '">' + pace.text + '</span>' : '') + '</div>' + ring(fraction, inner);
+    if (S.canLog(goal)) {
+      h += '<form class="log" data-form="log"><input id="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="How many?" aria-label="How many did you do">' +
+        '<button class="primary" type="submit">Add</button></form>' +
+        '<div class="chips">' + [10, 25, 50, 100].map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + n + '</button>'; }).join('') + '</div>' +
+        '<div class="row-links"><button class="link" data-act="day" data-key="' + s.todayKey + '">Edit today</button>' +
+        (s.offStanding ? '' : '<button class="link" data-act="rest-toggle" data-key="' + s.todayKey + '">' + (s.isRest ? 'Cancel day off' : 'Take today off') + '</button>') + '</div>';
+    }
+    return h + '</section>';
+  }
+
+  function periodCard(s, p, index) {
+    // The deadline and your own checkpoints are running totals from day one; the rest cover their own dates.
+    var running = p.kind === 'final' || p.kind === 'custom';
+    var shown = p.doneIn, outOf = p.planned;
+    var range = running ? 'by ' + F.longDate(p.endKey) : F.shortDate(p.startKey) + ' – ' + F.shortDate(p.endKey);
+    var line;
+    if (p.met) line = '<b class="good-t">Covered.</b> Anything extra counts toward what\'s next.';
+    else if (p.activeLeft <= 0) line = num(p.need) + ' still owed. It rolls into the next checkpoint.';
+    else line = '<b>' + num(p.need) + '</b> to go · ' + F.plural(p.activeLeft, 'active day') + ' left · <b>' + num(p.pace) + '/day</b>';
+    return '<section class="card period" data-act="period" data-index="' + index + '" role="button" tabindex="0">' +
+      '<div class="card-head"><h3>' + esc(p.name) + '</h3><span class="muted small">' + esc(range) + ' ›</span></div>' +
+      '<div class="period-nums"><span class="n">' + num(shown) + '</span><span class="muted"> / ' + num(Math.round(outOf)) + (running ? '' : ' this period') + '</span></div>' +
+      bar(outOf ? shown / outOf * 100 : 100, p.met) + '<p class="period-line">' + line + '</p></section>';
+  }
+
+  function statsCard(s) {
+    if (s.dayNum < 2 || !s.stats.daysCounted) return '';
+    var st = s.stats;
+    var h = '<section class="card"><h2>So far</h2><div class="stats">' +
+      '<div><b>' + num(st.streak) + '</b><span>day streak</span></div>' +
+      '<div><b>' + num(st.bestDay) + '</b><span>best day</span></div>' +
+      '<div><b>' + num(st.daysHit) + '/' + num(st.daysCounted) + '</b><span>days hit</span></div></div>';
+    if (s.projected != null && s.status === 'active') {
+      h += '<p class="muted small">At your average of ' + num(s.avgPerActiveDay, s.plan.decimals) + ' per active day you\'d finish with about <b>' + num(Math.round(s.projected)) + '</b>.</p>';
+    }
+    return h + '</section>';
+  }
+
+  // Everyone taking part in a shared deadline, side by side.
+  function team(goal, todayKey) {
+    if (!S.shared(goal) || !goal.people) return '';
+    var ids = Object.keys(goal.people).filter(function (id) { return goal.people[id].role !== 'viewer'; });
+    if (ids.length < 2 && S.takesPart(goal)) return '';
+    var viewed = S.viewedUser(goal);
+    var rows = ids.map(function (id) {
+      var person = goal.people[id];
+      return { id: id, s: E.summary(Object.assign({}, goal, { logs: person.logs || {}, restDays: person.restDays || {} }), todayKey) };
+    }).sort(function (a, b) { return b.s.done - a.s.done; });
+    return '<section class="card team"><h2>Team</h2><ul class="list">' + rows.map(function (row) {
+      var s = row.s, live = s.status === 'active';
+      var todayText = !live ? '' : s.isRest ? 'Day off' : num(s.doneToday) + ' / ' + num(s.todayTarget) + ' today';
+      var pace = live && s.dayNum > 1 ? paceText(s.aheadBy) : { text: '', cls: '' };
+      return '<li><button class="mate' + (row.id === viewed ? ' cur' : '') + '" data-act="who" data-user="' + row.id + '">' +
+        '<span class="mate-row"><b>' + esc(D.cloud.nameOf(row.id)) + '</b><span class="n">' + num(s.done) + '</span></span>' +
+        bar(s.percent, s.percent >= 100) +
+        '<span class="mate-row muted small"><span>' + todayText + '</span><span class="' + (pace.cls ? pace.cls + '-t' : '') + '">' + pace.text + '</span></span></button></li>';
+    }).join('') + '</ul><p class="muted small">Tap someone to see their days.</p></section>';
+  }
+
+  // ---------- Calendar ----------
+  function calendar(view, s) {
+    var plan = s.plan, ui = S.ui, weekStart = view.weekStart === 0 ? 0 : 1;
+    if (!ui.calMonth) {
+      var shown = E.parts(Math.min(Math.max(s.today, plan.start), plan.end));
+      ui.calMonth = [shown.y, shown.m];
+    }
+    var year = ui.calMonth[0], month = ui.calMonth[1];
+    var first = E.keyToDay(year + '-' + (month < 9 ? '0' : '') + (month + 1) + '-01');
+    var daysInMonth = E.parts(first + 31 - E.parts(first + 31).d).d;
+    var lastOfMonth = first + daysInMonth - 1;
+    var h = '<section class="card cal"><div class="cal-head">' +
+      '<button data-act="cal" data-step="-1" aria-label="Previous month"' + (first <= plan.start ? ' disabled' : '') + '>‹</button>' +
+      '<h2>' + E.monthName(first) + ' ' + year + '</h2>' +
+      '<button data-act="cal" data-step="1" aria-label="Next month"' + (lastOfMonth >= plan.end ? ' disabled' : '') + '>›</button></div><div class="cal-grid">';
+    for (var i = 0; i < 7; i++) h += '<div class="dow">' + F.DOW[(i + weekStart) % 7].slice(0, 2) + '</div>';
+    for (i = (E.parts(first).dow - weekStart + 7) % 7; i > 0; i--) h += '<div></div>';
+    var isCheckpoint = {};
+    plan.checkpoints.forEach(function (cp) { isCheckpoint[cp.day] = true; });
+    for (var day = first; day <= lastOfMonth; day++) {
+      var key = E.dayToKey(day), inRange = day >= plan.start && day <= plan.end;
+      var active = E.isActive(plan, day), logged = +(view.logs[key] || 0), target = s.targets[day] || 0;
+      var cls = 'day', value = '';
+      if (!inRange) cls += ' out';
+      else if (!active) { cls += ' rest'; value = logged ? num(logged) : ''; }
+      else if (day > s.today) { cls += ' future'; value = num(target); }
+      else {
+        var made = logged > 0 && logged >= target - 1e-9;
+        if (day < s.today) cls += made ? ' met' : logged > 0 ? ' part' : ' miss';
+        else if (made) cls += ' met';
+        value = num(logged);
+      }
+      if (day === s.today) cls += ' now';
+      if (isCheckpoint[day]) cls += ' cp';
+      h += '<button class="' + cls + '" data-act="day" data-key="' + key + '"' + (inRange ? '' : ' disabled') + '>' +
+        '<span class="dn">' + E.parts(day).d + '</span><span class="dv">' + value + '</span></button>';
+    }
+    return h + '</div><div class="legend"><span class="lg met">Hit</span><span class="lg part">Partial</span><span class="lg miss">Missed</span>' +
+      '<span class="lg rest">Off</span><span class="lg cp">Checkpoint</span></div>' +
+      '<p class="muted small">Past days show what was logged. Future days show the target if every day from today is hit. Tap a day to log it or take it off.</p></section>';
+  }
+
+  // ---------- Plan ----------
+  function plan(goal, view, s) {
+    var p = s.plan, unit = esc(F.unit(view));
+    var from = Math.max(s.today, p.start), day, i;
+    var h = '<section class="card"><h2>Next 7 days</h2><ul class="list">';
+    for (day = from, i = 0; day <= p.end && i < 7; day++, i++) {
+      var key = E.dayToKey(day), active = E.isActive(p, day);
+      h += '<li><button class="li-btn" data-act="day" data-key="' + key + '"><span>' + esc(F.dayLabel(key, s.todayKey)) + '</span>' +
+        '<span class="' + (active ? '' : 'muted') + '">' + (active ? num(s.targets[day]) + ' ' + unit : 'Day off') + '</span></button></li>';
+    }
+    h += '</ul></section>';
+
+    if (S.canLog(goal) && s.status !== 'after') {
+      var fromKey = E.dayToKey(from);
+      h += '<section class="card"><h2>Plan days off</h2>' +
+        '<p class="muted small">Pick the days you\'ll be busy. Their share moves to the other days before the same checkpoint, so every week, month and the final total still add up.</p>' +
+        '<form class="offform" data-form="offrange">' +
+        '<label>From<input type="date" name="from" value="' + fromKey + '" min="' + esc(view.start) + '" max="' + esc(view.end) + '" required></label>' +
+        '<label>To<input type="date" name="to" value="' + fromKey + '" min="' + esc(view.start) + '" max="' + esc(view.end) + '" required></label>' +
+        '<div class="btns"><button class="primary" type="submit" name="mode" value="off">Take off</button>' +
+        '<button class="ghost" type="submit" name="mode" value="on">Back on</button></div></form>';
+      var ahead = Object.keys(view.restDays || {}).filter(function (k) { return view.restDays[k] && E.keyToDay(k) >= s.today; }).sort();
+      if (ahead.length) {
+        h += '<p class="small">Days off ahead: ' + ahead.slice(0, 12).map(function (k) { return '<span class="tag">' + esc(F.shortDate(k)) + '</span>'; }).join(' ') +
+          (ahead.length > 12 ? ' +' + (ahead.length - 12) + ' more' : '') + '</p>';
+      }
+      h += '</section>';
+    }
+
+    // Each upcoming checkpoint with what the stretch leading up to it asks for.
+    var upcoming = p.checkpoints.filter(function (cp) { return cp.day >= s.today; });
+    var stretchStart = from;
+    h += '<section class="card"><h2>Checkpoints ahead</h2><ul class="list">';
+    upcoming.slice(0, 24).forEach(function (cp) {
+      var names = cp.labels.concat(cp.cadences.map(function (index) { return E.cadenceLabel(view.cadences[index]); }));
+      if (cp.isFinal) names.unshift('Deadline');
+      var owed = 0;
+      for (var d = stretchStart; d <= cp.day; d++) owed += d === s.today ? s.todayLeft : (s.targets[d] || 0);
+      var activeDays = E.activeBetween(p, stretchStart, cp.day);
+      h += '<li><div class="cp-row"><span><b>' + esc(F.shortDate(cp.key)) + '</b> <span class="muted small">' + esc(names.join(' · ')) + '</span></span>' +
+        '<span class="cp-n">' + num(Math.round(cp.cum)) + '</span></div><div class="muted small">' +
+        (activeDays ? num(Math.round(owed)) + ' over ' + F.plural(activeDays, 'active day') + ', about ' + num(E.roundUp(p, owed / activeDays)) + ' a day' : 'No active days in this stretch') +
+        '</div></li>';
+      stretchStart = cp.day + 1;
+    });
+    if (upcoming.length > 24) h += '<li class="muted small">and ' + (upcoming.length - 24) + ' more through ' + esc(F.shortDate(view.end)) + '</li>';
+    return h + '</ul><p class="muted small">The number on the right is the running total needed by that date.</p></section>';
+  }
+
+  // ---------- deadline form ----------
+  var CADENCE_CHOICES = [['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['quarterly', 'Every quarter'],
+    ['half', 'Every half-year (Jun 30, Dec 31)'], ['yearly', 'Every year (Dec 31)']];
+
+  function editor(goal) {
+    var isNew = !!goal.isNew, chosen = {};
+    (goal.cadences || []).forEach(function (c) { chosen[c.type] = c; });
+    function check(name, value, on, label) {
+      return '<label class="check"><input type="checkbox" name="' + name + '" value="' + value + '"' + (on ? ' checked' : '') + '> ' + label + '</label>';
+    }
+    return '<main class="view editor"><section class="hero slim">' + brand() + '<h1>' + (isNew ? 'New deadline' : 'Edit deadline') + '</h1></section>' +
+      '<form id="ed" class="card form" data-form="editor">' +
+      '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" required></label>' +
+      '<div class="two"><label>Total<input name="target" type="number" inputmode="decimal" min="0" step="any" value="' + esc(goal.target) + '" required></label>' +
+      '<label>Counting<input name="unit" value="' + esc(goal.unit) + '" maxlength="40"></label></div>' +
+      '<div class="two"><label>Start<input name="start" type="date" value="' + esc(goal.start) + '" required></label>' +
+      '<label>Deadline<input name="end" type="date" value="' + esc(goal.end) + '" required></label></div>' +
+
+      '<fieldset id="subs"><legend>Sub-deadlines</legend>' +
+      '<p class="muted small">Pick any mix. Each one gets its own target, and the daily number works toward the nearest one.</p>' +
+      '<label class="check"><input type="checkbox" name="cad" value="days"' + (chosen.days ? ' checked' : '') + '> Every ' +
+      '<input class="inline" name="cadN" type="number" inputmode="numeric" min="1" value="' + esc(chosen.days ? chosen.days.n : '') + '" aria-label="Number of days"> days</label>' +
+      CADENCE_CHOICES.map(function (c) { return check('cad', c[0], chosen[c[0]], c[1]); }).join('') +
+      '<label class="row">Weeks start on <select name="weekStart">' + (goal.weekStart == null ? '<option value="" selected></option>' : '') +
+      '<option value="1"' + (goal.weekStart === 1 ? ' selected' : '') + '>Monday</option>' +
+      '<option value="0"' + (goal.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label></fieldset>' +
+
+      '<fieldset><legend>Your own checkpoints</legend>' +
+      '<p class="muted small">Add a date. If you also enter a total to reach by then, the plan bends to hit it. Leave the total empty for an even split.</p>' +
+      '<div id="customs">' + (goal.custom || []).map(customRow).join('') + '</div>' +
+      '<button type="button" class="ghost" data-act="custom-add">Add checkpoint</button></fieldset>' +
+
+      '<fieldset><legend>Always off</legend><p class="muted small">Weekdays you never plan to do it. Single days off can be taken any time.</p><div class="dows">' +
+      F.DOW.map(function (name, dow) {
+        return '<label class="dowbox"><input type="checkbox" name="off" value="' + dow + '"' + ((goal.offDays || []).indexOf(dow) >= 0 ? ' checked' : '') + '><span>' + name + '</span></label>';
+      }).join('') + '</div></fieldset>' +
+
+      '<fieldset><legend>When I fall short</legend>' +
+      '<label class="check"><input type="radio" name="catchUp" value="spread"' + (goal.catchUp === 'spread' ? ' checked' : '') + '> Spread it over the rest of the period</label>' +
+      '<label class="check"><input type="radio" name="catchUp" value="next"' + (goal.catchUp === 'next' ? ' checked' : '') + '> Add it all to my next day</label></fieldset>' +
+
+      '<p class="err" id="ed-err" role="alert"></p>' +
+      '<div class="btns"><button class="primary" type="submit">' + (isNew ? 'Start' : 'Save') + '</button>' +
+      (S.state.goals.length ? '<button type="button" class="ghost" data-act="edit-cancel">Cancel</button>' : '') + '</div></form>' +
+      (isNew ? '' : '<section class="card"><button class="link danger" data-act="delete">Delete this deadline' +
+        (S.shared(goal) && Object.keys(goal.people || {}).length > 1 ? ' for everyone' : '') + '</button></section>') + '</main>';
+  }
+  function customRow(c) {
+    c = c || {};
+    return '<div class="custom">' +
+      '<label>Date<input type="date" name="cdate" value="' + esc(c.date || '') + '"></label>' +
+      '<label>Total by then<input name="ctarget" type="number" inputmode="decimal" step="any" min="0" value="' + esc(c.target == null ? '' : c.target) + '"></label>' +
+      '<label>Name<input name="clabel" value="' + esc(c.label || '') + '" maxlength="40"></label>' +
+      '<button type="button" class="link danger" data-act="custom-remove" aria-label="Remove checkpoint">Remove</button></div>';
+  }
+
+  // ---------- sheets ----------
+  function sheet(title, body) {
+    return '<div class="sheet-bg" data-act="close"></div><div class="sheet" role="dialog" aria-label="' + esc(title) + '">' + body +
+      '<div class="btns"><button class="link" data-act="close">Close</button></div></div>';
+  }
+
+  // One day: log its total or take it off.
+  function daySheet(goal, view, s, key) {
+    var day = E.keyToDay(key), logged = +(view.logs[key] || 0);
+    var standing = (view.offDays || []).indexOf(E.parts(day).dow) >= 0, rest = !!(view.restDays || {})[key];
+    var future = day > s.today, canLog = S.canLog(goal);
+    var status = standing ? 'Always off' : rest ? 'Day off' : (future ? 'Planned target ' : 'Target ') + num(s.targets[day] || 0) + ' ' + esc(F.unit(view));
+    var h = '<h2>' + esc(F.longDate(key)) + '</h2><p class="muted">Day ' + num(day - s.plan.start + 1) + ' · ' + status + '</p>';
+    if (canLog && !future) {
+      h += '<form data-form="setday" data-key="' + key + '"><label>Total for this day' +
+        '<input id="dayval" type="number" inputmode="decimal" min="0" step="any" value="' + (logged || '') + '"></label>' +
+        '<div class="btns"><button class="primary" type="submit">Save</button></div></form>';
+    } else if (!future) {
+      h += '<p><b>' + num(logged) + '</b> logged</p>';
+    }
+    if (canLog && !standing) {
+      h += '<div class="btns"><button class="ghost" data-act="rest-toggle" data-key="' + key + '">' + (rest ? 'Put this day back on' : 'Take this day off') + '</button></div>';
+    }
+    return sheet(F.longDate(key), h);
+  }
+
+  // One sub-deadline: its laser bar, the numbers, and a bar for each day.
+  var MAX_DAY_ROWS = 35;
+  function periodSheet(view, s, p) {
+    var shown = p.doneIn, outOf = p.planned;
+    // Long periods show the two weeks around today instead of hundreds of rows.
+    var from = p.startDay, to = p.endDay, trimmed = to - from + 1 > MAX_DAY_ROWS;
+    if (trimmed) { from = Math.max(p.startDay, s.today - 6); to = Math.min(p.endDay, from + 13); }
+    var rows = '';
+    for (var day = from; day <= to; day++) {
+      var key = E.dayToKey(day), active = E.isActive(s.plan, day);
+      var logged = +(view.logs[key] || 0), target = s.targets[day] || 0, past = day <= s.today;
+      var middle = !active ? '<span class="small">Day off</span>' : past ? bar(target ? logged / target * 100 : 100, logged >= target) : '<span class="muted small">planned</span>';
+      var value = past ? num(logged) + (active ? '<span class="muted">/' + num(target) + '</span>' : '') : active ? '<span class="muted">' + num(target) + '</span>' : '';
+      rows += '<li class="' + (active ? '' : 'off') + (day === s.today ? ' now' : '') + '"><span>' + esc(F.dayLabel(key, s.todayKey)) + '</span>' + middle + '<span class="v">' + value + '</span></li>';
+    }
+    return sheet(p.name,
+      '<div class="card-head"><h2>' + esc(p.name) + '</h2><span class="muted small">' + esc(F.shortDate(p.startKey)) + ' – ' + esc(F.shortDate(p.endKey)) + '</span></div>' +
+      '<div class="period-nums"><span class="n">' + num(shown) + '</span><span class="muted"> / ' + num(Math.round(outOf)) + ' ' + esc(F.unit(view)) + '</span></div>' +
+      bar(outOf ? shown / outOf * 100 : 100, p.met, true) +
+      '<div class="stats"><div><b>' + num(p.need) + '</b><span>still to go</span></div>' +
+      '<div><b>' + num(p.activeLeft) + '</b><span>active days left</span></div>' +
+      '<div><b>' + (p.met ? '✓' : num(p.pace)) + '</b><span>' + (p.met ? 'covered' : 'per day') + '</span></div></div>' +
+      '<ul class="day-rows">' + rows + '</ul>' + (trimmed ? '<p class="muted small">Showing the days around today. The Calendar tab has every day.</p>' : ''));
+  }
+
+  // Pick another deadline or start a new one.
+  function switchSheet(goal) {
+    var todayKey = E.localTodayKey();
+    return sheet('Your deadlines', '<h2>Your deadlines</h2><ul class="list">' + S.state.goals.map(function (g) {
+      var theirs = S.shared(g) && g.ownerId !== S.me();
+      return '<li><button class="li-btn' + (g.id === goal.id ? ' cur' : '') + '" data-act="pick" data-id="' + esc(g.id) + '">' +
+        '<span>' + esc(g.name || 'Untitled') + (theirs ? ' <span class="muted small">· ' + esc(D.cloud.nameOf(g.ownerId)) + '\'s</span>' : '') + '</span>' +
+        '<span class="muted">' + num(E.summary(g, todayKey).percent, 0) + '%</span></button></li>';
+    }).join('') + '</ul><div class="btns"><button class="primary" data-act="new">New deadline</button></div>');
+  }
+
+  D.views = {
+    icon: icon, brand: brand, bar: bar, header: header, nav: nav, viewingBanner: viewingBanner, toast: toast,
+    today: today, team: team, calendar: calendar, plan: plan, editor: editor, customRow: customRow,
+    daySheet: daySheet, periodSheet: periodSheet, switchSheet: switchSheet
+  };
+})();

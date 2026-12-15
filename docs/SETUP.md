@@ -65,8 +65,8 @@ After that change is on `main`, Pages updates in a minute or two.
 
 ## Sharing, once it's set up
 
-- **Invite someone to one deadline:** Goals tab, under "People in this deadline". **Do it with me** means they log their own numbers toward the same goal and you each see each other on the Team board. **Just watch** means they see everyone's progress but don't log.
-- **Invite someone to your account:** Goals tab, under "Your account". They can see all your deadlines, including ones you make later, and can tap **Join in** on any of them to do it too.
+- **Invite someone to one deadline:** Settings, then People and sharing. **Invite to do it with me** means they log their own numbers toward the same goal and you each see each other on the Team board. **Invite to watch** means they see everyone's progress but don't log.
+- **Invite someone to your account:** Settings, then People and sharing, under "Your whole account". They can see all your deadlines, including ones you make later, and can tap **Join in** on any of them to do it too.
 - Invite links work once and last 14 days. Send them by text.
 - On the Team board, tap anyone to see their calendar and plan. Tap **Back to mine** to return.
 - Each person has their own days off, so your rest days never change a friend's targets.
