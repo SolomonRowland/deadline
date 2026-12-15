@@ -29,13 +29,15 @@
   function icon(name) {
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
   }
-  // The app mark: a D inside a closing laser ring.
+  // The app mark: the DL monogram inside a closing laser ring (same drawing as the app icon, icons/logo.svg).
   function logoMark() {
-    return '<svg class="icon mark" viewBox="0 0 200 200" aria-hidden="true">' +
-      '<circle cx="100" cy="100" r="74" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="18"/>' +
-      '<path d="M100 26A74 74 0 1 1 37 139" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>' +
-      '<circle class="mark-tip" cx="37" cy="139" r="13"/>' +
-      '<text class="mark-d" x="101" y="131" font-size="88" text-anchor="middle">D</text></svg>';
+    return '<svg class="icon mark" viewBox="128 128 768 768" aria-hidden="true">' +
+      '<path d="M161.2 593A360 360 0 0 1 512 152" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="44"/>' +
+      '<path d="M512 152A360 360 0 1 1 161.2 593" fill="none" stroke="currentColor" stroke-width="44"/>' +
+      '<path class="mark-core" d="M512 152A360 360 0 1 1 161.2 593" fill="none" stroke-width="15"/>' +
+      '<circle class="mark-tip" cx="161.2" cy="593" r="34"/>' +
+      '<g class="mark-d"><path fill-rule="evenodd" d="M269.2 346.8H482.8L546.8 410.8V546.8L482.8 610.8H269.2ZM330 407.6V550H457.6L486 521.6V436L457.6 407.6Z"/>' +
+      '<path d="M567.6 405.2H628.4V580.6L592.6 616.4H754.8L694 677.2H445.8L567.6 555.4Z"/></g></svg>';
   }
   function brand() { return '<div class="brand"><span class="wordmark">DEAD<b>LINE</b></span></div>'; }
 

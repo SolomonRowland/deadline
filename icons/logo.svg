@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+ <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="11"/></filter>
+ <filter id="dotglow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="10"/></filter>
+ <linearGradient id="dk" gradientUnits="userSpaceOnUse" x1="161.2" y1="593.0" x2="512" y2="152"><stop offset="0" stop-color="#E3141F"/><stop offset="1" stop-color="#5C080D"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" rx="0" fill="#000"/>
+<g fill="none" stroke-linecap="butt">
+ <path d="M512 152A360 360 0 1 1 161.2 593.0" stroke="#FF1F2E" stroke-width="40" opacity=".75" filter="url(#glow)"/>
+ <path d="M161.2 593.0A360 360 0 0 1 512 152" stroke="#B00A16" stroke-width="40" opacity=".45" filter="url(#glow)"/>
+ <path d="M161.2 593.0A360 360 0 0 1 512 152" stroke="url(#dk)" stroke-width="34"/>
+ <path d="M512 152A360 360 0 1 1 161.2 593.0" stroke="#FF2A3A" stroke-width="34"/>
+ <path d="M512 152A360 360 0 1 1 161.2 593.0" stroke="#FF8F96" stroke-width="13"/>
+</g>
+<circle cx="161.2" cy="593.0" r="40" fill="#FF4A55" opacity=".9" filter="url(#dotglow)"/>
+<circle cx="161.2" cy="593.0" r="27" fill="#FFFFFF"/>
+<path fill="#FFFFFF" fill-rule="evenodd" d="M269.2,346.8 482.8,346.8 546.8,410.8 546.8,546.8 482.8,610.8 269.2,610.8Z M330.0,407.6 457.6,407.6 486.0,436.0 486.0,521.6 457.6,550.0 330.0,550.0Z"/><polygon fill="#FFFFFF" points="567.6,405.2 628.4,405.2 628.4,580.6 592.6,616.4 754.8,616.4 694.0,677.2 445.8,677.2 567.6,555.4"/>
+</svg>
