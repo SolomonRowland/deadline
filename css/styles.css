@@ -67,19 +67,12 @@ p { margin: .5em 0; }
 .fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .fx svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .smoke { opacity: var(--smoke); filter: var(--smoke-filter); }
-.puff { transform-box: fill-box; transform-origin: center; }
-.p1 { animation: drift1 70s ease-in-out infinite alternate; }
-.p2 { animation: drift2 90s ease-in-out infinite alternate; }
-@keyframes drift1 { to { transform: translate(5%, 3%) scale(1.12); } }
-@keyframes drift2 { to { transform: translate(-6%, -4%) scale(1.1); } }
+/* The smoke and lasers are frozen in place: no movement, nothing for the phone to redraw. */
 .lasers path { fill: none; stroke: var(--laser); stroke-width: 1.6; stroke-linecap: round; }
 .lasers .thin { stroke-width: .7; opacity: .55; }
 .lasers .glow { stroke-width: 7; opacity: .55; filter: url(#glw); }
 .lasers .horizon { stroke-width: .6; opacity: .16; }
 .ribbon { opacity: var(--ribbon); }
-.ribbon path { stroke-dasharray: 900; stroke-dashoffset: 900; animation: trace 4s cubic-bezier(.6, 0, .2, 1) forwards; }
-.r2 path { animation-delay: .8s; }
-@keyframes trace { to { stroke-dashoffset: 0; } }
 
 /* The thin line up the left edge that fills with the whole deadline. */
 #rail { position: fixed; z-index: 4; left: max(4px, calc(50% - 290px)); top: calc(var(--safe-t) + 96px); bottom: calc(76px + var(--safe-b)); width: 2px; background: var(--laser-faint); pointer-events: none; }
@@ -315,7 +308,6 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
   .themes { gap: 6px; } .theme-tile { padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .p1, .p2, .ribbon path, .sheet { animation: none; }
-  .ribbon path { stroke-dashoffset: 0; }
+  .sheet { animation: none; }
   .bar i, #rail i, .ring-fg { transition: none; }
 }
