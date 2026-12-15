@@ -88,7 +88,7 @@
         ] }
     ] },
     { title: 'Sharing', guides: [
-      { id: 'share', title: 'Invite people to a deadline', summary: 'Do it together or let someone watch.',
+      { id: 'share', title: 'Invite people to a goal', summary: 'Do it together or let someone watch.',
         steps: [
           'Sign in: tap the gear at the top right, then Account.',
           'Open the goal on the Goals tab, then People and sharing.',
@@ -96,20 +96,20 @@
           'Send the link. It works once and lasts 14 days.',
           'When they join, a Team board appears on the Today tab. Tap a name to see that person\'s days.'
         ],
-        notes: ['Everyone on a shared deadline works toward the same total and dates, each with their own count and days off.',
-          'Only the owner can change the deadline or remove people.'] },
-      { id: 'account', title: 'Share your whole account', summary: 'Let someone see every deadline you own.',
+        notes: ['Everyone on a shared goal works toward the same total and dates, each with their own count and days off.',
+          'Only the owner can change the goal or remove people.'] },
+      { id: 'account', title: 'Share your whole account', summary: 'Let someone see every goal you own.',
         steps: [
           'Open any goal on the Goals tab, then People and sharing.',
           'Under Your whole account, tap Invite to my account and send the link.',
-          'They can see all your deadlines, including new ones, and can join any of them.'
+          'They can see all your goals, including new ones, and can join any of them.'
         ],
         notes: ['Remove someone from the same page at any time.'] }
     ] },
     { title: 'Your data', guides: [
       { id: 'backup', title: 'Back up or move to a new phone', summary: 'Keep a copy of everything you\'ve logged.',
         steps: [
-          'Signed in: your deadlines are saved in your account. Sign in on the new phone and they appear.',
+          'Signed in: your goals are saved in your account. Sign in on the new phone and they appear.',
           'Not signed in: tap the gear, then Backup, and tap Save backup. Keep the file somewhere safe.',
           'On the new phone, tap the gear, then Backup, tap Restore backup and choose the file.'
         ],

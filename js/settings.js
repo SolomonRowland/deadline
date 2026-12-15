@@ -3,7 +3,7 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.1';
+  var APP_VERSION = '2.2';
 
   function row(page, iconName, title, subtitle) {
     return '<button class="set-row" data-act="page" data-page="' + page + '"><span class="set-icon">' + V.icon(iconName) + '</span>' +
@@ -95,7 +95,7 @@
       toggle('weekly', !!p.weekly, 'Weekly recap', 'Done against planned, streak, best day and next week\'s number.',
         '<div class="pref-row"><select data-change="pref-day" aria-label="Day"' + (p.weekly ? '' : ' disabled') + '>' + days + '</select>' + timeBox('weekly', p.weekly || lastTimes.weekly) + '</div>') +
       toggle('checkpoints', p.checkpoints, 'Sub-deadline heads-up', '"2 days left in Q1, 1,200 to go."') +
-      toggle('team', p.team, 'Team activity', 'When someone on a shared deadline logs.') +
+      toggle('team', p.team, 'Team activity', 'When someone on a shared goal logs.') +
       toggle('badge', p.badge, 'Number on the app icon', 'What\'s left today.') +
       (example ? '<p class="example"><span class="muted small">This morning\'s would read</span><br>' + F.esc(example.body) + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Phone calendar</h2><p class="muted small">Adds repeating reminders at your morning and evening times to your phone\'s calendar, through the deadline date. They ring even without an account.</p>' +
@@ -112,18 +112,18 @@
 
   function backupPage() {
     if (D.cloud.user) {
-      return '<section class="card"><h2>Saved in your account</h2><p class="muted">Your deadlines sync to your account, so there\'s nothing to back up. Sign in on any phone to see them.</p>' +
+      return '<section class="card"><h2>Saved in your account</h2><p class="muted">Your goals sync to your account, so there\'s nothing to back up. Sign in on any phone to see them.</p>' +
         '<p class="muted small">You can still save a copy of what\'s on this phone as a file.</p>' +
         '<div class="btns"><button class="ghost" data-act="export">Save a copy</button></div></section>';
     }
     return '<section class="card"><h2>Save a backup</h2><p class="muted">Everything is saved on this phone only. Save a backup file now and then, and use it to move to a new phone.</p>' +
       '<div class="btns"><button class="primary" data-act="export">Save backup</button></div></section>' +
-      '<section class="card"><h2>Restore a backup</h2><p class="muted">Replaces what\'s on this phone with the deadlines in a backup file. You can undo right after.</p>' +
+      '<section class="card"><h2>Restore a backup</h2><p class="muted">Replaces what\'s on this phone with the goals in a backup file. You can undo right after.</p>' +
       '<div class="btns"><label class="ghost filebtn">Restore backup<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
   }
 
   function aboutPage() {
-    return '<section class="card about">' + V.brand() + '<p class="muted">Version ' + APP_VERSION + '</p>' +
+    return '<section class="card about"><div class="login-logo about-logo">' + V.logoMark() + '</div>' + V.brand() + '<p class="muted">Version ' + APP_VERSION + '</p>' +
       '<p>Set a big total and a date. Deadline works out what today needs, and keeps every week, month and the final total honest as life happens.</p>' +
       '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p></section>';
   }

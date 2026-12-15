@@ -159,7 +159,7 @@
     S.replaceGoals(state.goals.filter(function (g) { return g.id !== goal.id; }));
     ui.editing = null;
     go({ tab: 'today', page: null, sheet: null });
-    toast('Deleted ' + (goal.name || 'deadline'));
+    toast('Deleted ' + (goal.name || 'goal'));
   }
 
   // ---------- the deadline form ----------
@@ -168,6 +168,7 @@
     function fail(message) { error.textContent = message; error.scrollIntoView({ block: 'center' }); }
     var target = +fd.get('target'), start = fd.get('start'), end = fd.get('end');
     var types = fd.getAll('cad'), everyN = Math.floor(+fd.get('cadN'));
+    if (!String(fd.get('name') || '').trim()) return fail('Give the goal a name.');
     if (!(target > 0)) return fail('Enter a total above zero.');
     if (!start || !end) return fail('Pick a start date and a deadline date.');
     if (end < start) return fail('The deadline has to be on or after the start date.');
@@ -195,7 +196,7 @@
     if (index >= 0) {
       // Keep anything logged while the form was open.
       goal.logs = state.goals[index].logs; goal.restDays = state.goals[index].restDays;
-      goal.reminders = state.goals[index].reminders; goal.people = state.goals[index].people;
+      goal.people = state.goals[index].people;
       state.goals[index] = goal;
     } else state.goals.push(goal);
     if (D.cloud.user && S.canEdit(goal)) {
@@ -271,7 +272,7 @@
     'custom-add': function () { document.getElementById('customs').insertAdjacentHTML('beforeend', V.customRow()); },
     'custom-remove': function (b) { b.closest('.custom').remove(); },
     'delete': function (b, goal) {
-      if (armedDelete !== goal.id) { armedDelete = goal.id; b.textContent = 'Tap again to delete "' + (goal.name || 'this deadline') + '" and everything logged'; return; }
+      if (armedDelete !== goal.id) { armedDelete = goal.id; b.textContent = 'Tap again to delete "' + (goal.name || 'this goal') + '" and everything logged'; return; }
       armedDelete = null; deleteGoal(goal);
     },
     theme: function (b) { S.setTheme(b.getAttribute('data-id')); render(); },

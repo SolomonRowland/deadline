@@ -398,6 +398,8 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .view.auth { min-height: 100vh; min-height: 100dvh; display: flex; justify-content: center; }
 .login { width: 100%; max-width: 420px; padding-top: 28px; display: flex; flex-direction: column; gap: 16px; }
 .login-logo { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 8px 0 10px; color: var(--laser); }
+.about-logo { align-items: flex-start; margin: 0 0 14px; }
+.about-logo .icon.mark { width: 72px !important; height: 72px !important; }
 .login-logo .icon.mark { width: 124px; height: 124px; filter: drop-shadow(0 0 14px var(--glow-soft)); }
 .login-logo .wordmark { font-size: 26px; letter-spacing: .3em; padding-left: .3em; }
 .login h1 { font: 700 26px/1.15 var(--head); text-align: center; margin: 0; }
