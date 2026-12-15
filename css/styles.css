@@ -10,6 +10,7 @@
 @font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 700; font-display: swap; src: url(../fonts/chakra-petch-700.woff2) format("woff2"); }
 
 /* ---------- 1. Looks ---------- */
+/* Cards, buttons and fields are solid, so the smoke and red lines always stay behind them. */
 :root {
   --r: 6px;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
@@ -18,7 +19,7 @@
 }
 /* Black: the default. */
 :root, html[data-theme=black] {
-  --bg: #060608; --card: rgba(14, 14, 18, .84); --surface: rgba(255, 255, 255, .045); --sheet: #0C0C10; --chrome: rgba(6, 6, 8, .8);
+  --bg: #060608; --card: #0E0E12; --surface: #19191D; --sheet: #0C0C10; --chrome: rgba(6, 6, 8, .96);
   --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .25);
   --text: #F4F4F6; --muted: #C9CCD3;
   --laser: #FF2A3A; --laser-text: #FF4D5A; --laser-faint: rgba(255, 42, 58, .13); --laser-edge: rgba(255, 42, 58, .3);
@@ -32,14 +33,14 @@
 }
 /* Graphite: the same look on a softer dark grey. */
 html[data-theme=dim] {
-  --bg: #22242B; --card: rgba(46, 49, 58, .9); --surface: rgba(255, 255, 255, .07); --sheet: #2A2D35; --chrome: rgba(34, 36, 43, .88);
+  --bg: #22242B; --card: #2E313A; --surface: #3C3F48; --sheet: #2A2D35; --chrome: rgba(34, 36, 43, .96);
   --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .3);
   --muted: #D2D5DC; --rest: #565A66; --toast: #3D414D;
   --glow: rgba(255, 42, 58, .5); --smoke: .22; --ribbon: .4;
 }
 /* White: white background, black smoke, red lines, black accents. */
 html[data-theme=light] {
-  --bg: #FFFFFF; --card: rgba(255, 255, 255, .9); --surface: rgba(10, 10, 14, .045); --sheet: #FFFFFF; --chrome: rgba(255, 255, 255, .88);
+  --bg: #FFFFFF; --card: #FFFFFF; --surface: #F3F3F5; --sheet: #FFFFFF; --chrome: rgba(255, 255, 255, .96);
   --line: rgba(10, 10, 14, .14); --line-strong: rgba(10, 10, 14, .45);
   --text: #0B0B0D; --muted: #4B4E57;
   --laser: #E3111F; --laser-text: #CF0F1C; --laser-faint: rgba(227, 17, 31, .16); --laser-edge: rgba(227, 17, 31, .45);
@@ -190,7 +191,7 @@ input[type=radio]:checked::after { content: ""; width: 8px; height: 8px; border-
 .period-nums .n { font: 700 26px var(--head); font-variant-numeric: tabular-nums; }
 .period-line { color: var(--muted); font-size: 14px; margin-bottom: 0; }
 .period-line b { color: var(--text); }
-.add-sub { width: 100%; background: transparent; border: 1px dashed var(--laser-edge); color: var(--laser-text); padding: 14px; border-radius: var(--r); font-weight: 600; letter-spacing: .04em; }
+.add-sub { width: 100%; background: var(--card); border: 1px dashed var(--laser-edge); color: var(--laser-text); padding: 14px; border-radius: var(--r); font-weight: 600; letter-spacing: .04em; }
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .stats div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
@@ -332,7 +333,7 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
 .gear { background: none; border: 0; padding: 9px; margin: -11px -9px -9px 0; color: var(--muted); border-radius: var(--r); }
 .gear.on { color: var(--laser); }
 .gear .icon { width: 26px; height: 26px; }
-.add-btn, .edit-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: 1px solid var(--laser-edge); color: var(--laser-text); border-radius: var(--r); padding: 8px 12px; font: 600 14px var(--head); letter-spacing: .03em; }
+.add-btn, .edit-btn { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--laser-edge); color: var(--laser-text); border-radius: var(--r); padding: 8px 12px; font: 600 14px var(--head); letter-spacing: .03em; }
 .add-btn .icon { width: 18px; height: 18px; }
 .page-head.row { flex-direction: row; align-items: center; justify-content: space-between; padding-right: 2px; }
 .page-head.row .page-title { padding-top: 6px; }
@@ -509,3 +510,4 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .extra-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; }
 .extra-list b { font: 700 17px var(--head); }
 .extra-def { margin-bottom: 8px; }
+.extras-row label:only-child { grid-column: 1 / -1; }
