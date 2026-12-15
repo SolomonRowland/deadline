@@ -16,7 +16,7 @@ Nothing private is in the repo. The Supabase key that goes in it later is the pu
 1. Open https://github.com/SolomonRowland/deadline/settings/pages
 2. Under **Build and deployment**, set Source to **Deploy from a branch**.
 3. Pick branch **main** and folder **/ (root)**, then tap **Save**.
-4. Wait a minute or two. The app is then at **https://solomonrowland.github.io/deadline/**
+4. Wait a minute or two. The app is then at **https://deadline.roveloper.com/**
 
 At this point it already works on one phone, with no account.
 
@@ -36,8 +36,8 @@ At this point it already works on one phone, with no account.
 ## 5. Point sign-in emails at the app
 
 1. Open **Authentication > URL Configuration**.
-2. Set **Site URL** to `https://solomonrowland.github.io/deadline/`
-3. Under **Redirect URLs**, add `https://solomonrowland.github.io/deadline/**` and save.
+2. Set **Site URL** to `https://deadline.roveloper.com/`
+3. Under **Redirect URLs**, add `https://deadline.roveloper.com/**` and save.
 4. Optional: under **Authentication > Sign In / Providers > Email**, turn off **Confirm email** if you want friends to start without confirming by email first. Leaving it on is safer.
 
 The built-in email service sends only a few emails an hour. That's enough to start. Later you can connect a free Resend account under **Authentication > Emails > SMTP Settings**.
