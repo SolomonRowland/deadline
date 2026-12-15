@@ -67,7 +67,7 @@
   // The report page. Opening it starts fetching the PDF maker, so the download buttons answer quickly.
   function openReport(view, s) {
     if (!R.framed && D.pdf) D.pdf.ready().catch(function () { /* the button will say so */ });
-    return V.report(view, s);
+    return V.report(S.current(), view, s);
   }
   var pdfBusy = false;
   function makePdf(kind, goal) {
@@ -147,21 +147,46 @@
   function sync(goal, op) { if (S.shared(goal)) D.cloud.queue(op); }
   function changed() { S.save(); render(); R.schedule(); }
 
-  function setLog(goal, key, amount) {
+  // `more` is the day's extras ({ a: 45, note: 'Mt. Elbert' }); leave it out to keep what's there.
+  function setLog(goal, key, amount, more) {
     if (amount > 0) goal.logs[key] = Math.round(amount * 100) / 100; else delete goal.logs[key];
-    sync(goal, { t: 'log', id: goal.id, day: key, amount: +goal.logs[key] || 0 });
+    goal.more = goal.more || {};
+    if (more !== undefined) { if (more && Object.keys(more).length && amount > 0) goal.more[key] = more; else delete goal.more[key]; }
+    if (!(amount > 0)) delete goal.more[key];
+    sync(goal, { t: 'log', id: goal.id, day: key, amount: +goal.logs[key] || 0, more: goal.more[key] || null });
   }
-  function addToday(amount) {
+  // The extra numbers typed next to an amount, as { id: value }.
+  function readExtras(form) {
+    var out = {};
+    Array.prototype.forEach.call(form.querySelectorAll('[data-extra]'), function (el) {
+      var v = F.parseNum(el.value);
+      if (v > 0) out[el.getAttribute('data-extra')] = Math.round(v * 100) / 100;
+    });
+    return out;
+  }
+  // Adding to a day that already has extras: totals add up, a best keeps the higher, an average takes the newer.
+  function mergeMore(goal, old, extras, note) {
+    var m = Object.assign({}, old || {});
+    (goal.extras || []).forEach(function (x) {
+      var v = extras && extras[x.id];
+      if (!(v > 0)) return;
+      m[x.id] = x.agg === 'best' ? Math.max(+m[x.id] || 0, v) : x.agg === 'average' ? v : Math.round(((+m[x.id] || 0) + v) * 100) / 100;
+    });
+    if (note) m.note = ((m.note ? m.note + ', ' : '') + note).slice(0, 200);
+    return m;
+  }
+  function addToday(amount, extras, note) {
     var goal = S.current(), key = E.localTodayKey();
     if (!goal || !(amount > 0) || !S.canLog(goal)) return;
     var id = goal.id, before = +goal.logs[key] || 0, was = E.summary(goal, key);
-    setLog(goal, key, before + amount);
+    var moreBefore = goal.more && goal.more[key] ? JSON.parse(JSON.stringify(goal.more[key])) : null;
+    setLog(goal, key, before + amount, mergeMore(goal, moreBefore, extras, note));
     changed();
     celebrate(goal, was);
     D.cloud.teamPing(goal, amount, key);
     toast('Added ' + F.num(amount) + ' ' + F.unit(goal), function () {
       var g = S.goalById(id);   // look it up again: a sync may have replaced the object
-      if (g) { setLog(g, key, Math.max(0, (+g.logs[key] || 0) - amount)); changed(); }
+      if (g) { setLog(g, key, Math.max(0, (+g.logs[key] || 0) - amount), moreBefore); changed(); }
     });
   }
   function setRest(goal, from, to, off) {
@@ -180,15 +205,45 @@
   }
 
   // ---------- the deadline form ----------
+  function saveSettings(goal) {
+    if (S.shared(goal) && S.canEdit(goal)) D.cloud.queue({ t: 'deadline', id: goal.id, row: D.cloud.toRow(goal) });
+    S.save(); render();
+  }
+  function trainFrom(fd) {
+    var taper = fd.get('taper');
+    return { from: F.parseNum(fd.get('from')), peak: F.parseNum(fd.get('peak')), taper: taper === 'auto' || taper == null ? 'auto' : +taper, cutback: fd.get('cutback') === '1' };
+  }
+  // Keep what's typed so far (no checks) when the form is redrawn.
+  function captureEditor() {
+    var form = document.getElementById('ed'), goal = ui.editing;
+    if (!form || !goal) return;
+    var fd = new FormData(form);
+    goal.name = String(fd.get('name') || ''); goal.unit = String(fd.get('unit') || '');
+    goal.start = fd.get('start') || ''; goal.end = fd.get('end') || '';
+    if (fd.get('weekStart')) goal.weekStart = fd.get('weekStart') === '0' ? 0 : 1;
+    if (fd.has('target')) { var t = F.parseNum(fd.get('target')); goal.target = isNaN(t) ? '' : t; }
+    var names = fd.getAll('xname'), aggs = fd.getAll('xagg');
+    goal.extras = names.map(function (n, i) { return { id: i ? 'b' : 'a', name: String(n).trim(), agg: aggs[i] }; });
+    goal.offDays = fd.getAll('off').map(Number);
+    if (fd.get('catchUp')) goal.catchUp = fd.get('catchUp');
+    if (fd.has('peak')) { var tr = trainFrom(fd); if (isNaN(tr.from)) tr.from = ''; if (isNaN(tr.peak)) tr.peak = ''; goal.train = tr; }
+  }
   function saveEditor(form) {
     var goal = ui.editing, fd = new FormData(form), error = document.getElementById('ed-err');
     function fail(message) { error.textContent = message; error.scrollIntoView({ block: 'center' }); }
-    var target = F.parseNum(fd.get('target')), start = fd.get('start'), end = fd.get('end');
+    var kind = goal.kind === 'event' || goal.kind === 'count' ? goal.kind : 'total', train = kind === 'event' ? trainFrom(fd) : null;
+    var target = kind === 'event' ? 1 : F.parseNum(fd.get('target')), start = fd.get('start'), end = fd.get('end');
     var types = fd.getAll('cad'), everyN = Math.floor(+fd.get('cadN'));
     if (!String(fd.get('name') || '').trim()) return fail('Give the goal a name.');
-    if (!(target > 0)) return fail('Enter a total above zero.');
-    if (!start || !end) return fail('Pick a start date and a deadline date.');
-    if (end < start) return fail('The deadline has to be on or after the start date.');
+    if (kind === 'event') {
+      if (!(train.from >= 0)) return fail('Enter what you do in a week right now. Zero is fine.');
+      if (!(train.peak > 0)) return fail('Enter your biggest week.');
+      if (train.peak < train.from) return fail('Your biggest week has to be at least what you do now.');
+    } else if (!(target > 0)) return fail('Enter a total above zero.');
+    if (kind === 'count' && target !== Math.floor(target)) return fail('Enter a whole number.');
+    if (!start || !end) return fail(kind === 'event' ? 'Pick a start date and the date of the big day.' : 'Pick a start date and a deadline date.');
+    if (end < start) return fail((kind === 'event' ? 'The big day' : 'The deadline') + ' has to be on or after the start date.');
+    if (kind === 'event' && E.keyToDay(end) - E.keyToDay(start) > 730) return fail('A training plan can run up to two years.');
     if (types.indexOf('days') >= 0 && !(everyN >= 1)) return fail('Enter how many days for "Every _ days".');
     var offDays = fd.getAll('off').map(Number);
     if (offDays.length === 7) return fail('Leave at least one weekday on.');
@@ -205,21 +260,26 @@
     goal.cadences = types.map(function (type) { return type === 'days' ? { type: 'days', n: everyN } : { type: type }; })
       .sort(function (a, b) { return CADENCE_ORDER.indexOf(a.type) - CADENCE_ORDER.indexOf(b.type); });
     goal.weekStart = fd.get('weekStart') === '0' ? 0 : 1;
-    goal.offDays = offDays; goal.custom = custom;
+    goal.offDays = kind === 'count' ? [] : offDays; goal.custom = custom;
     goal.catchUp = fd.get('catchUp') === 'next' ? 'next' : 'spread';
+    goal.kind = kind; goal.train = train;
+    if (kind === 'event') E.applyTraining(goal);   // sets the total and one checkpoint per week
+    var names = fd.getAll('xname'), aggs = fd.getAll('xagg');
+    goal.extras = names.map(function (n, i) { return { id: i ? 'b' : 'a', name: String(n).trim().slice(0, 24), agg: aggs[i] === 'average' || aggs[i] === 'best' ? aggs[i] : 'total' }; })
+      .filter(function (x) { return x.name; });
     delete goal.isNew;
 
     var index = state.goals.findIndex(function (g) { return g.id === goal.id; });
     if (index >= 0) {
       // Keep anything logged while the form was open.
-      goal.logs = state.goals[index].logs; goal.restDays = state.goals[index].restDays;
+      goal.logs = state.goals[index].logs; goal.restDays = state.goals[index].restDays; goal.more = state.goals[index].more || {};
       goal.people = state.goals[index].people;
       state.goals[index] = goal;
     } else state.goals.push(goal);
     if (D.cloud.user && S.canEdit(goal)) {
       if (!goal.ownerId) {
         goal.ownerId = S.me(); goal.role = 'owner'; goal.people = {};
-        goal.people[S.me()] = { role: 'owner', logs: goal.logs, restDays: goal.restDays };
+        goal.people[S.me()] = { role: 'owner', logs: goal.logs, restDays: goal.restDays, more: goal.more };
       }
       D.cloud.queue({ t: 'deadline', id: goal.id, row: D.cloud.toRow(goal) });
     }
@@ -251,6 +311,10 @@
     'goals-back': function () { go({ goalPage: false, report: false }); },
     report: function () { go({ report: true, sheet: null }); },
     'report-back': function () { go({ report: false }); },
+    'event-undo': function (b, goal) { if (S.canEdit(goal)) { goal.completed = false; goal.result = ''; saveSettings(goal); } },
+    // Picking the type of a new goal, and redrawing the form without losing what's typed.
+    kind: function (b) { captureEditor(); ui.editing.kind = b.getAttribute('data-kind') || null; go({}); },
+    'ed-refresh': function () { captureEditor(); go({}); var list = document.querySelector('.week-list.preview'); if (list) list.scrollIntoView({ block: 'center' }); },
     pdf: function (b, goal) { makePdf(b.getAttribute('data-kind'), goal); },
     edit: function (b, goal) { openEditor(S.clone(goal)); },
     'rem-new': function (b) { ui.sheet = { type: 'reminder', key: b.getAttribute('data-key') }; render(); },
@@ -360,16 +424,20 @@
 
   var FORMS = {
     log: function (form) {
-      var input = document.getElementById('amount'), amount = F.parseNum(input.value);
+      var input = document.getElementById('amount'), amount = F.parseNum(input.value), name = document.getElementById('winname');
       if (!(amount > 0)) { input.focus(); return; }
-      input.value = '';
-      addToday(amount);
+      var extras = readExtras(form), note = name ? name.value.trim() : '';
+      input.value = name ? '1' : ''; if (name) name.value = '';
+      Array.prototype.forEach.call(form.querySelectorAll('[data-extra]'), function (el) { el.value = ''; });
+      addToday(amount, extras, note);
     },
     setday: function (form, goal) {
       if (!S.canLog(goal)) return;
       var key = form.getAttribute('data-key'), amount = F.parseNum(document.getElementById('dayval').value);
       var was = E.summary(goal, E.localTodayKey());
-      setLog(goal, key, amount > 0 ? amount : 0);
+      var more = readExtras(form), noteEl = document.getElementById('daynote');
+      if (noteEl && noteEl.value.trim()) more.note = noteEl.value.trim().slice(0, 200);
+      setLog(goal, key, amount > 0 ? amount : 0, more);
       ui.sheet = null;
       changed();
       celebrate(goal, was);
@@ -388,6 +456,13 @@
       toast((off ? 'Took off ' : 'Put back ') + F.plural(to - from + 1, 'day'));
     },
     editor: function (form) { saveEditor(form); },
+    // "Yes, I did it" on a training goal's report.
+    eventdone: function (form, goal) {
+      if (!S.canEdit(goal)) return;
+      goal.completed = true; goal.result = String(new FormData(form).get('result') || '').trim().slice(0, 60);
+      saveSettings(goal);
+      showMoment({ kind: 'milestone', percent: 100, title: 'You did it', text: (goal.name || 'The big day') + (goal.result ? ': ' + goal.result : '') + '. Your certificate is ready.' });
+    },
     reminder: function (form) {
       var fd = new FormData(form), date = fd.get('date'), time = fd.get('time');
       if (!date || !time) return;

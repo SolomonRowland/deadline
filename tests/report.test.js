@@ -52,3 +52,37 @@ test('weeks follow the goal\'s own first day of the week', () => {
   const r = R.build(E, goal({ weekStart: 0 }), '2027-01-20');   // starts Monday Jan 4; Sunday-start weeks
   assert.deepStrictEqual(r.weeks.map((w) => w.startKey), ['2027-01-04', '2027-01-10']);
 });
+
+test('a training goal reports weeks, and is only complete when the person says the day happened', () => {
+  const g = { id: 'e', kind: 'event', name: 'City Marathon', unit: 'miles', start: '2027-01-04', end: '2027-01-31', weekStart: 1, train: { from: 10, peak: 20, taper: 1, cutback: false }, offDays: [], restDays: {},
+    logs: { '2027-01-05': 5, '2027-01-07': 5, '2027-01-13': 15, '2027-01-20': 8 }, more: { '2027-01-05': { a: 50 }, '2027-01-13': { a: 140 } }, extras: [{ id: 'a', name: 'minutes', agg: 'total' }] };
+  E.applyTraining(g);
+  assert.strictEqual(R.isFinished(E, g, '2027-01-30'), false, 'not before the day');
+  assert.strictEqual(R.isFinished(E, g, '2027-01-31'), true, 'on the day');
+  let r = R.build(E, g, '2027-02-02');
+  assert.strictEqual(r.kind, 'event');
+  assert.strictEqual(r.reached, false);
+  assert.strictEqual(r.weeks.length, 4);
+  assert.strictEqual(r.weeksHit, 2, 'weeks one and two met their amount');
+  assert.strictEqual(r.bestWeek.done, 15);
+  assert.deepStrictEqual(r.extras.map((x) => [x.name, x.value, x.days]), [['minutes', 190, 2]]);
+  g.completed = true; g.result = '3:58:12';
+  r = R.build(E, g, '2027-02-02');
+  assert.strictEqual(r.reached, true);
+  assert.strictEqual(r.headline, 'Result: 3:58:12');
+  assert.strictEqual(r.ring, 100);
+  assert.strictEqual(R.tiles(r, { num: String, date: String, short: String })[0][0], 'Weeks hit');
+});
+
+test('a count goal lists each one and has no missed days', () => {
+  const g = { id: 'c', kind: 'count', name: '3 summits', unit: 'summits', target: 3, start: '2027-06-01', end: '2027-08-31', cadences: [], custom: [], offDays: [], restDays: {},
+    logs: { '2027-06-10': 1, '2027-07-10': 1, '2027-08-09': 1 }, more: { '2027-06-10': { note: 'Mt. Elbert' } } };
+  const r = R.build(E, g, '2027-09-05');
+  assert.strictEqual(r.reached, true);
+  assert.strictEqual(r.counts.missed, 0);
+  assert.strictEqual(r.counts.hit, 3);
+  assert.deepStrictEqual(r.wins.map((w) => [w.key, w.note, w.cum]), [['2027-06-10', 'Mt. Elbert', 1], ['2027-07-10', '', 2], ['2027-08-09', '', 3]]);
+  assert.strictEqual(r.gap, 30);
+  assert.strictEqual(r.headline, 'Finished 22 days early');
+  assert.strictEqual(r.ring, 100);
+});

@@ -27,6 +27,14 @@
 //       day's share of what's left in the period.
 //
 // The target for a day is fixed by what was done BEFORE that day, so it doesn't shift while logging.
+//
+// GOAL TYPES (goal.kind)
+//   'total' (default)  a big number built a little each day. Everything above.
+//   'event'            training for one big day. A weekly amount ramps from where you are now to a peak,
+//                      eases off before the day, and is stored as one checkpoint total per week
+//                      (marked auto), so the pace line and daily targets follow the ramp with no other change.
+//   'count'            a handful of big ones (summits, races). No daily target and no missed days:
+//                      the pace line only says when the next one is due.
 (function (root) {
   'use strict';
 
@@ -119,6 +127,49 @@
     return out;
   }
 
+  // ---------- training plans ----------
+  var TAPERS = { 1: [0.6], 2: [0.75, 0.5], 3: [0.8, 0.6, 0.4] };
+  // The weeks of a training goal: { n, startDay, endDay, days, amount, phase }.
+  //   goal.train = { from: weekly amount now, peak: biggest week, taper: 'auto' | 0-3 weeks, cutback: true | false }
+  // Phases: build, easy (every 4th week is 20% lighter), peak, taper, event (the week of the day itself).
+  // A week cut short by the start date or the event day gets its share by days.
+  function trainingWeeks(goal) {
+    var start = keyToDay(goal.start), end = keyToDay(goal.end), t = goal.train || {};
+    if (!isFinite(start) || !(end >= start)) return [];
+    var from = Math.max(0, +t.from || 0), peak = Math.max(from, +t.peak || 0);
+    var weeks = [], s = start;
+    cadenceDays({ type: 'weekly' }, start, end, goal.weekStart).concat([end]).forEach(function (e) {
+      weeks.push({ n: weeks.length + 1, startDay: s, endDay: e, days: e - s + 1 }); s = e + 1;
+    });
+    var n = weeks.length;
+    var taper = t.taper == null || t.taper === 'auto' ? (n >= 12 ? 2 : n >= 6 ? 1 : 0) : Math.max(0, Math.min(3, Math.floor(+t.taper || 0)));
+    taper = Math.min(taper, n - 1);
+    var build = n - taper, whole = peak >= 20;
+    weeks.forEach(function (w, i) {
+      var amount;
+      if (i < build) {
+        amount = from + (peak - from) * (build > 1 ? i / (build - 1) : 1);
+        w.phase = i === build - 1 ? 'peak' : 'build';
+        if (t.cutback !== false && build >= 6 && (i + 1) % 4 === 0 && i < build - 1) { amount *= 0.8; w.phase = 'easy'; }
+      } else { amount = peak * TAPERS[taper][i - build]; w.phase = 'taper'; }
+      if (i === n - 1 && n > 1) w.phase = 'event';
+      if (w.days < 7) amount = amount * w.days / 7;
+      w.amount = whole ? Math.round(amount) : Math.round(amount * 10) / 10;
+    });
+    return weeks;
+  }
+  // Turn the ramp into the goal's total and one checkpoint per week. Changes `goal`; returns the weeks.
+  function applyTraining(goal) {
+    var weeks = trainingWeeks(goal), cum = 0;
+    goal.custom = weeks.map(function (w) {
+      cum = Math.round((cum + w.amount) * 10) / 10;
+      return { date: dayToKey(w.endDay), target: cum, label: 'Week ' + w.n, auto: true, phase: w.phase, amount: w.amount };
+    });
+    goal.target = cum;
+    goal.cadences = [{ type: 'weekly' }];
+    return weeks;
+  }
+
   // ---------- plan ----------
   // Everything about a deadline that doesn't depend on what day it is.
   function buildPlan(goal) {
@@ -169,6 +220,7 @@
       if (!(day >= start && day <= end)) return;
       var cp = checkpointAt(day);
       cp.isCustom = true;
+      cp.auto = cp.auto !== false && !!c.auto;   // made by a training plan, not typed by the person
       cp.labels.push(c.label || 'Checkpoint');
       if (c.target !== '' && c.target != null && isFinite(+c.target)) cp.custom = Math.max(cp.custom || 0, +c.target);
     });
@@ -194,15 +246,17 @@
       var sofar = scheduledSum[i + 1] - scheduledSum[from.day - start + 1];
       pace[i] = span > 0 ? from.cum + (to.cum - from.cum) * sofar / span : to.cum;
     }
-    checkpoints.forEach(function (cp) { cp.cum = cp.isFinal ? total : pace[cp.day - start]; });
+    // Count goals deal in whole ones: no daily target, and checkpoints round to a whole number.
+    var loose = goal.kind === 'count';
+    checkpoints.forEach(function (cp) { cp.cum = cp.isFinal ? total : loose ? Math.round(pace[cp.day - start]) : pace[cp.day - start]; });
 
     return {
       goal: goal, start: start, end: end, count: count, total: total,
-      mode: goal.catchUp === 'next' ? 'next' : 'spread',
+      mode: goal.catchUp === 'next' ? 'next' : 'spread', loose: loose, kind: goal.kind === 'event' || loose ? goal.kind : 'total',
       active: active, activeSum: activeSum, logSum: logSum, pace: pace,
       checkpoints: checkpoints, cadenceLists: cadenceLists,
       // Small goals (under 20 a day) are shown to one decimal place; everything else in whole numbers.
-      decimals: total / scheduledTotal < 20 ? 1 : 0
+      decimals: !loose && total / scheduledTotal < 20 ? 1 : 0
     };
   }
 
@@ -246,7 +300,7 @@
   // ---------- targets ----------
   // What `day` requires, given the total done before it. Not rounded.
   function rawTarget(plan, day, doneBefore) {
-    if (!isActive(plan, day)) return 0;
+    if (plan.loose || !isActive(plan, day)) return 0;
     var base = doneBefore, carried = 0;
     if (plan.mode === 'next') {
       var line = paceThrough(plan, day - 1);
@@ -359,12 +413,26 @@
       });
       for (var k = firstCheckpointFrom(plan, today); k < plan.checkpoints.length; k++) {
         var cp = plan.checkpoints[k];
-        if (!cp.isCustom || cp.isFinal) continue;
+        if (!cp.isCustom || cp.isFinal || cp.auto) continue;
         // A checkpoint of your own is a running total, so it counts from the start like the deadline does.
         out.periods.push(periodInfo(plan, today, cp.labels.join(' · ') || 'Checkpoint', plan.start, cp.day, 'custom'));
         break;
       }
       out.periods.push(periodInfo(plan, today, 'Deadline', plan.start, plan.end, 'final'));
+    }
+
+    out.kind = plan.kind;
+    if (plan.loose && done < plan.total - EPS && status !== 'before') {
+      // When the next one is due: the first day the pace line reaches one more than is done.
+      var want = Math.floor(done + EPS) + 1, due = plan.end;
+      for (var d2 = 0; d2 < plan.count; d2++) if (plan.pace[d2] >= want - EPS) { due = plan.start + d2; break; }
+      out.nextDue = dayToKey(due); out.nextDueDay = due; out.overdue = due < today;
+    }
+    if (plan.kind === 'event') {
+      var autos = (goal.custom || []).filter(function (c) { return c && c.auto && c.date; });
+      for (var w2 = 0; w2 < autos.length; w2++) {
+        if (autos[w2].date >= out.todayKey || w2 === autos.length - 1) { out.train = { n: w2 + 1, of: autos.length, phase: autos[w2].phase || 'build', amount: +autos[w2].amount || 0 }; break; }
+      }
     }
 
     // Where the current average would land by the deadline.
@@ -376,7 +444,7 @@
 
   var api = {
     keyToDay: keyToDay, dayToKey: dayToKey, parts: parts, localTodayKey: localTodayKey, monthName: monthName,
-    cadenceDays: cadenceDays, cadenceLabel: cadenceLabel,
+    cadenceDays: cadenceDays, cadenceLabel: cadenceLabel, trainingWeeks: trainingWeeks, applyTraining: applyTraining,
     buildPlan: buildPlan, summary: summary, simulate: simulate, dayTargets: dayTargets, targetOn: targetOn, stats: stats,
     isActive: isActive, activeBetween: activeBetween, doneThrough: doneThrough, paceThrough: paceThrough, roundUp: roundUp
   };

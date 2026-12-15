@@ -74,6 +74,18 @@ create table if not exists public.logs (
 );
 create index if not exists logs_sync_idx on public.logs (deadline_id, updated_at);
 
+-- Version 2.5: goal types and extra numbers.
+--   deadlines.settings  { kind: 'total' | 'event' | 'count', train: {...}, extras: [...], completed, result }
+--   logs.extra          { a: 45, b: 1200, note: 'Mt. Elbert' } for that person's day, or null
+alter table public.deadlines add column if not exists settings jsonb not null default '{}'::jsonb;
+alter table public.logs add column if not exists extra jsonb;
+do $$ begin
+  alter table public.deadlines add constraint deadlines_settings_size check (pg_column_size(settings) < 4000);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.logs add constraint logs_extra_size check (extra is null or pg_column_size(extra) < 1000);
+exception when duplicate_object then null; end $$;
+
 -- A one-time link code. deadline_id null means an invite to the whole account.
 create table if not exists public.invites (
   code text primary key default encode(gen_random_bytes(9), 'hex'),

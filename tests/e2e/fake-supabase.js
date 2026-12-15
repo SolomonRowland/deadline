@@ -63,6 +63,10 @@ function handle(db, req) {
     account_shares: r => r.owner_id === uid || r.member_id === uid,
     profiles: () => true
   }[t];
+  // db.old acts like a database that hasn't had the 2.5 upgrade: no settings or extra columns.
+  const newCol = p => db.old && [].concat(p || []).some(r => r && ('settings' in r || 'extra' in r));
+  if (db.old && req.op === 'select' && /\b(settings|extra)\b/.test(req.cols || '')) return { error: { message: 'column does not exist' } };
+  if ((req.op === 'insert' || req.op === 'upsert') && newCol(req.payload)) return { error: { message: "Could not find the 'settings' column" } };
   if (req.op === 'select') {
     const rows = db[t].filter(vis).filter(match);
     const [a, b] = req.range || [0, 999];
@@ -82,7 +86,7 @@ function handle(db, req) {
         r.user_id = r.user_id || uid;
         if (r.user_id !== uid || !canLog(db, uid, r.deadline_id)) return { error: { message: 'new row violates row-level security policy' } };
         const ex = db.logs.find(x => x.deadline_id === r.deadline_id && x.user_id === r.user_id && x.day === r.day);
-        if (ex) ex.amount = r.amount; else db.logs.push(r); out.push(r); continue;
+        if (ex) { ex.amount = r.amount; if ('extra' in r) ex.extra = r.extra; } else db.logs.push(r); out.push(r); continue;
       }
       if (t === 'invites') {
         if (r.deadline_id && !db.deadlines.some(d => d.id === r.deadline_id && d.owner_id === uid)) return { error: { message: 'permission denied' } };
@@ -122,7 +126,7 @@ window.supabase = { createClient: function () {
   function call(req) { var s = sess(); req.uid = s && s.user.id; return window.__db(JSON.stringify(req)).then(JSON.parse); }
   function setSession(s) { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); listeners.forEach(function (f) { f(s ? 'SIGNED_IN' : 'SIGNED_OUT', s); }); }
   function Q(table) { this.req = { kind: 'table', table: table, op: 'select', filters: {} }; }
-  Q.prototype.select = function () { if (this.req.op === 'select') this.req.op = 'select'; return this; };
+  Q.prototype.select = function (c) { if (this.req.op === 'select') this.req.cols = c || '*'; return this; };
   Q.prototype.insert = function (p) { this.req.op = 'insert'; this.req.payload = p; return this; };
   Q.prototype.upsert = function (p) { this.req.op = 'upsert'; this.req.payload = p; return this; };
   Q.prototype.update = function (p) { this.req.op = 'update'; this.req.payload = p; return this; };

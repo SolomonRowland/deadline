@@ -225,3 +225,45 @@ test('any mix of settings: following the plan meets every checkpoint and lands o
     });
   }
 });
+
+// ---------- goal types ----------
+test('a training goal ramps week by week, eases off, and its weeks add up to the total', () => {
+  const g = { kind: 'event', start: '2027-01-04', end: '2027-04-25', weekStart: 1, train: { from: 20, peak: 40 }, offDays: [], logs: {}, restDays: {} };
+  const weeks = E.applyTraining(g);
+  assert.strictEqual(weeks.length, 16);
+  assert.strictEqual(weeks[0].amount, 20);
+  assert.strictEqual(weeks[13].amount, 40, 'the biggest week is the last one before easing off');
+  assert.strictEqual(weeks[13].phase, 'peak');
+  assert.deepStrictEqual(weeks.slice(14).map((w) => w.amount), [30, 20], 'two easier weeks at 75% and 50%');
+  assert.strictEqual(weeks[3].phase, 'easy');
+  assert.ok(weeks[3].amount < weeks[2].amount, 'every fourth week is lighter');
+  assert.strictEqual(g.target, weeks.reduce((n, w) => n + w.amount, 0));
+  assert.strictEqual(g.custom.length, 16);
+  // The plan follows the ramp: the first week asks for 20, the 14th for 40.
+  const first = E.summary(g, '2027-01-04'), plan = E.buildPlan(g);
+  assert.strictEqual(first.periods[0].planned, 20);
+  assert.strictEqual(E.paceThrough(plan, E.keyToDay('2027-04-11')) - E.paceThrough(plan, E.keyToDay('2027-04-04')), 40);
+  assert.deepStrictEqual(first.periods.map((p) => p.kind), ['weekly', 'final'], 'the weekly checkpoints do not show up twice');
+  assert.deepStrictEqual(first.train, { n: 1, of: 16, phase: 'build', amount: 20 });
+});
+
+test('a short training plan and a week cut short still work', () => {
+  const g = { kind: 'event', start: '2027-01-06', end: '2027-01-24', weekStart: 1, train: { from: 10, peak: 10, taper: 0, cutback: false }, offDays: [], logs: {}, restDays: {} };
+  const weeks = E.applyTraining(g);
+  assert.deepStrictEqual(weeks.map((w) => w.days), [5, 7, 7]);
+  assert.strictEqual(weeks[0].amount, 7.1, 'five days of a ten-a-week week');
+  assert.ok(g.target > 0);
+});
+
+test('a count goal has no daily target and says when the next one is due', () => {
+  const g = { kind: 'count', target: 12, start: '2027-01-01', end: '2027-12-31', cadences: [{ type: 'quarterly' }], custom: [], offDays: [], logs: { '2027-01-20': 1, '2027-02-11': 1 }, restDays: {} };
+  const s = E.summary(g, '2027-03-01');
+  assert.strictEqual(s.todayTarget, 0);
+  assert.strictEqual(s.todayLeft, 0);
+  assert.strictEqual(s.done, 2);
+  assert.strictEqual(s.nextDue, '2027-04-02', 'the third of twelve is due a quarter of the way through the year');
+  assert.strictEqual(s.overdue, false);
+  assert.strictEqual(s.periods[0].planned, 3, 'a quarter of 12, as a whole number');
+  assert.strictEqual(E.summary(g, '2027-05-01').overdue, true);
+  assert.strictEqual(Object.values(s.targets).every((t) => t === 0), true);
+});

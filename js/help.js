@@ -16,6 +16,14 @@
         ],
         notes: ['Every field starts empty on purpose. Deadline never guesses a goal for you.',
           'To change it later, open the goal on the Goals tab and tap Edit at the top right. Your logged days are kept.'] },
+      { id: 'kinds', title: 'The three kinds of goal', summary: 'Add it up, train for a day, or count the big ones.',
+        steps: [
+          'Add it up: a big number built a little every day, like 100,000 push-ups or 1,000 miles. You get a number for each day, and it adjusts as you go.',
+          'Train for the day: one big day at the end, like a marathon. Enter what you do in a week now and your biggest week. The weeks climb, every fourth week is lighter, and the last weeks ease off.',
+          'Count the big ones: a handful of big wins, like 14 summits or 12 races. There is no daily number and no missed days. The app tells you when the next one is due, and you can name each one.',
+          'Any goal can also track up to two more numbers, like minutes or elevation. Add them under Also track when you set up or edit the goal.'
+        ],
+        notes: ['The kind is chosen when a goal is created and stays with it.', 'On a training goal, open the report on the big day and tap Yes, I did it to turn it into a certificate.'] },
       { id: 'log', title: 'Log what you did', summary: 'Add as you go, or fix any day afterwards.',
         steps: [
           'On the Today tab, type a number and tap Add. It adds to what you\'ve already logged today.',

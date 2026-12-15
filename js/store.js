@@ -47,7 +47,7 @@
     return {
       id: newId(), name: '', unit: '', target: '', start: '', end: '',
       cadences: [], weekStart: null, custom: [], offDays: [], catchUp: null,
-      restDays: {}, logs: {}, reminders: [], created: Date.now(), isNew: true
+      restDays: {}, logs: {}, more: {}, kind: null, train: null, extras: [], reminders: [], created: Date.now(), isNew: true
     };
   }
 
@@ -111,7 +111,7 @@
     var who = viewedUser(g);
     if (!who || who === me()) return g;
     var person = (g.people || {})[who] || {};
-    return Object.assign({}, g, { logs: person.logs || {}, restDays: person.restDays || {} });
+    return Object.assign({}, g, { logs: person.logs || {}, restDays: person.restDays || {}, more: person.more || {} });
   }
   function canLog(g) { return takesPart(g) && (!shared(g) || viewedUser(g) === me()); }
 

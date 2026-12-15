@@ -23,9 +23,10 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await page.clock.setFixedTime(new Date('2027-01-06T09:00:00'));
   await page.goto(BASE);
 
-  // A new deadline form is completely blank
+  // A new goal starts with the type picker; the form after it is completely blank
+  await page.click('[data-act=kind][data-kind=total]');
   await page.waitForSelector('#ed');
-  const blank = await page.evaluate(() => [...document.querySelectorAll('#ed input, #ed select')].every(el =>
+  const blank = await page.evaluate(() => [...document.querySelectorAll('#ed input, #ed select')].filter(el => el.name !== 'xagg').every(el =>
     el.type === 'checkbox' || el.type === 'radio' ? !el.checked : el.value === ''));
   expect(blank, 'new goal form starts blank (questions only, no made-up values)');
   await page.click('#ed button[type=submit]');
@@ -194,7 +195,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   expect((await text('.page-title')).includes('100K in 2027'), 'saving returns to the goal page');
   await page.click('[data-tab=today]');
   expect((await text('.big')) === '2,130', 'saving an edit keeps everything logged');
-  await page.click('[data-tab=goals]'); await page.click('.page-head [data-act=new]'); await page.waitForSelector('#ed');
+  await page.click('[data-tab=goals]'); await page.click('.page-head [data-act=new]'); await page.click('[data-act=kind][data-kind=total]'); await page.waitForSelector('#ed');
   expect((await text('.editor h1')).toLowerCase() === 'new goal', 'Add Goal opens a new goal');
   await page.fill('input[name=name]', 'Read 24 books'); await page.fill('input[name=target]', '24');
   await page.fill('input[name=start]', '2027-02-01'); await page.fill('input[name=end]', '2027-12-31'); await page.click('#ed button[type=submit]');

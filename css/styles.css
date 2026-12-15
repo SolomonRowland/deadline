@@ -482,3 +482,30 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .weeks summary h2 { margin: 0; }
 .weeks summary h2::after { content: ' +'; color: var(--laser-text); }
 .weeks[open] summary h2::after { content: ' -'; }
+
+/* 19. Goal types, training weeks, extra numbers */
+.kind-card { display: grid; gap: 4px; text-align: left; width: 100%; position: relative; padding-right: 44px; margin-bottom: 12px; color: var(--text); }
+.kind-card b { font: 700 19px/1.2 var(--head); }
+.kind-card .goal-chev { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--laser-text); }
+.kind-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 4px; }
+.kind-line > span { display: grid; gap: 2px; }
+.next-due { text-align: center; margin: 4px 0 10px; font-size: 14px; color: var(--muted); }
+.next-due b { color: var(--text); }
+.next-due.bad-t b { color: inherit; }
+.log.log-count { flex-wrap: wrap; }
+.log .win-name { flex: 1 1 100%; }
+.log.log-count #amount { flex: 0 0 84px; text-align: center; }
+.log.log-count .primary { flex: 1; }
+.extras-row { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 2px; }
+.log { flex-wrap: wrap; }
+.extras-row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.week-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; }
+.week-list li.now { border-left: 2px solid var(--laser); padding-left: 10px; margin-left: -12px; }
+.week-list li.past { opacity: .72; }
+.week-list.preview { max-height: 260px; overflow-y: auto; margin: 10px 0 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stats.six b { font-size: 18px; }
+.stats.six span { display: block; line-height: 1.35; }
+.extra-list { margin-top: 12px; }
+.extra-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; }
+.extra-list b { font: 700 17px var(--head); }
+.extra-def { margin-bottom: 8px; }

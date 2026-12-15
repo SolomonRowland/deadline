@@ -50,7 +50,7 @@
   // Sub-deadlines (not the final deadline) ending within two days that still need something.
   function checkpointLines(E, s) {
     return s.periods.filter(function (p) {
-      return p.kind !== 'final' && !p.met && p.endDay - s.today <= CHECKPOINT_DAYS;
+      return p.kind !== 'final' && !p.met && p.endDay - s.today <= CHECKPOINT_DAYS && s.kind !== 'count';
     }).map(function (p) {
       var left = p.endDay - s.today;
       var name = p.name.replace(/^This /, 'this ');
@@ -59,6 +59,12 @@
     });
   }
   function morning(E, goal, s, withCheckpoints) {
+    // A count goal has no daily number: speak up only when the next one is due within 3 days or overdue.
+    if (s.kind === 'count' && s.status === 'active' && s.nextDue && s.nextDueDay - s.today <= 3) {
+      var left = s.nextDueDay - s.today;
+      return { kind: 'morning', title: goal.name || 'Deadline', body: (left < 0 ? 'Your next one was due ' + (left === -1 ? 'yesterday' : -left + ' days ago')
+        : left === 0 ? 'Your next one is due today' : 'Your next one is due in ' + (left === 1 ? '1 day' : left + ' days')) + '. ' + num(s.done) + ' of ' + num(s.target) + ' ' + unit(goal) + ' done.' };
+    }
     if (s.status !== 'active' || s.isRest || !(s.todayTarget > 0)) return null;
     var body = 'Today: ' + num(s.todayTarget) + ' ' + unit(goal) + '. Day ' + s.dayNum + ' of ' + s.totalDays + ', ' + num(s.done) + ' done.';
     if (withCheckpoints) body += checkpointLines(E, s).map(function (l) { return ' ' + l; }).join('');
@@ -145,7 +151,9 @@
   function goalFromRows(row, member, logs) {
     var byDay = {};
     (logs || []).forEach(function (l) { byDay[l.day] = +l.amount; });
+    var set = row.settings || {};
     return {
+      kind: set.kind === 'event' || set.kind === 'count' ? set.kind : 'total',
       id: row.id, name: row.name, unit: row.unit, target: +row.target, start: row.start_date, end: row.end_date,
       cadences: row.cadences || [], weekStart: row.week_start, custom: row.custom || [], offDays: row.off_days || [],
       catchUp: row.catch_up, logs: byDay, restDays: (member && member.rest_days) || {}

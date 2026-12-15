@@ -98,7 +98,8 @@
         '<section class="card"><p>Your first day\'s target will be <b>' + num(s.targets[s.plan.start]) + ' ' + unit + '</b>. ' +
         'Open it on the Goals tab to see the checkpoints ahead.</p></section>';
     }
-    var h = '<section class="hero"><div class="kicker">Day ' + num(Math.min(s.dayNum, s.totalDays)) + ' of ' + num(s.totalDays) + '</div>' +
+    var h = '<section class="hero"><div class="kicker">' + (s.train && s.status === 'active' ? 'Week ' + num(s.train.n) + ' of ' + num(s.train.of) + ' · ' + PHASES[s.train.phase]
+      : 'Day ' + num(Math.min(s.dayNum, s.totalDays)) + ' of ' + num(s.totalDays)) + '</div>' +
       '<div class="big">' + num(s.done) + '</div><div class="big-sub">' + unit + ' completed</div>' +
       bar(s.percent, false, true) +
       '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go</span></div></section>';
@@ -108,7 +109,7 @@
     }
     h += recapCard(view, s) + reportCard(view, s) + todayCard(goal, s) + D.views.team(goal, s.todayKey);
     s.periods.forEach(function (p, i) { h += periodCard(s, p, i); });
-    if (S.canEdit(goal)) h += '<button class="add-sub" data-act="add-sub">+ Add a sub-deadline</button>';
+    if (S.canEdit(goal) && s.kind !== 'event') h += '<button class="add-sub" data-act="add-sub">+ Add a sub-deadline</button>';
     return h + statsCard(s);
   }
 
@@ -148,6 +149,9 @@
     } else if (s.done >= s.target) {
       inner = '<div class="ring-big">✓</div><div class="ring-sub">Goal reached</div>';
       fraction = 1;
+    } else if (s.kind === 'count') {
+      inner = '<div class="ring-big">' + num(s.remaining) + '</div><div class="ring-sub">to go</div>';
+      fraction = s.target ? s.done / s.target : 0;
     } else if (!(s.todayTarget > 0)) {
       inner = '<div class="ring-big">✓</div><div class="ring-sub">Nothing due today</div>';
     } else if (s.todayLeft <= 0) {
@@ -155,17 +159,31 @@
     } else {
       inner = '<div class="ring-big">' + num(s.todayLeft) + '</div><div class="ring-sub">left of ' + num(s.todayTarget) + '</div>';
     }
-    var pace = paceText(s.aheadBy);
-    var h = '<section class="card today"><div class="card-head"><h2>Today</h2>' +
+    var count = s.kind === 'count', pace = count ? (s.overdue ? { text: 'Behind', cls: 'bad' } : { text: 'On pace', cls: '' }) : paceText(s.aheadBy);
+    var h = '<section class="card today"><div class="card-head"><h2>' + (count ? 'So far' : 'Today') + '</h2>' +
       (s.dayNum > 1 ? '<span class="pill ' + pace.cls + '">' + pace.text + '</span>' : '') + '</div>' + ring(fraction, inner);
+    if (count && s.nextDue) {
+      h += '<p class="next-due' + (s.overdue ? ' bad-t' : '') + '">' + (s.overdue ? 'The next one was due ' : 'Next one due by ') + '<b>' + esc(F.longDate(s.nextDue)) + '</b></p>';
+    }
     if (S.canLog(goal)) {
-      h += '<form class="log" data-form="log"><input id="amount" type="text" inputmode="decimal" autocomplete="off" class="num" placeholder="How many?" aria-label="How many did you do">' +
-        '<button class="primary" type="submit">Add</button></form>' +
-        '<div class="chips">' + D.settings.quickButtons(goal).map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + num(n) + '</button>'; }).join('') + '</div>' +
+      h += '<form class="log' + (count ? ' log-count' : '') + '" data-form="log">' +
+        (count ? '<input id="winname" class="win-name" maxlength="60" autocomplete="off" placeholder="Which one? (optional)" aria-label="Name of this one">' : '') +
+        '<input id="amount" type="text" inputmode="decimal" autocomplete="off" class="num" ' + (count ? 'value="1"' : 'placeholder="How many?"') + ' aria-label="How many did you do">' +
+        '<button class="primary" type="submit">Add</button>' + extraInputs(goal, null) + '</form>' +
+        (count ? '' : '<div class="chips">' + D.settings.quickButtons(goal).map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + num(n) + '</button>'; }).join('') + '</div>') +
         '<div class="row-links"><button class="link" data-act="day" data-key="' + s.todayKey + '">Edit today</button>' +
-        (s.offStanding ? '' : '<button class="link" data-act="rest-toggle" data-key="' + s.todayKey + '">' + (s.isRest ? 'Cancel day off' : 'Take today off') + '</button>') + '</div>';
+        (s.offStanding || count ? '' : '<button class="link" data-act="rest-toggle" data-key="' + s.todayKey + '">' + (s.isRest ? 'Cancel day off' : 'Take today off') + '</button>') + '</div>';
     }
     return h + '</section>';
+  }
+  // Inputs for the extra things a goal tracks (minutes, weight). `values` fills them in for a day being edited.
+  function extraInputs(goal, values) {
+    var xs = (goal.extras || []).filter(function (x) { return x && x.name; });
+    if (!xs.length) return '';
+    return '<div class="extras-row">' + xs.map(function (x) {
+      return '<label>' + esc(x.name) + '<input type="text" inputmode="decimal" autocomplete="off" class="num" data-extra="' + esc(x.id) + '" value="' +
+        (values && values[x.id] ? esc(F.inputNum(values[x.id])) : '') + '" placeholder="Optional"></label>';
+    }).join('') + '</div>';
   }
 
   function periodCard(s, p, index) {
@@ -176,6 +194,7 @@
     var line;
     if (p.met) line = '<b class="good-t">Covered.</b> Anything extra counts toward what\'s next.';
     else if (p.activeLeft <= 0) line = num(p.need) + ' still owed. It rolls into the next checkpoint.';
+    else if (s.kind === 'count') line = '<b>' + num(p.need) + '</b> to go by ' + esc(F.shortDate(p.endKey));
     else line = '<b>' + num(p.need) + '</b> to go · ' + F.plural(p.activeLeft, 'active day') + ' left · <b>' + num(p.pace) + '/day</b>';
     return '<section class="card period" data-act="period" data-index="' + index + '" role="button" tabindex="0">' +
       '<div class="card-head"><h3>' + esc(p.name) + '</h3><span class="muted small">' + esc(range) + ' ›</span></div>' +
@@ -184,7 +203,7 @@
   }
 
   function statsCard(s) {
-    if (s.dayNum < 2 || !s.stats.daysCounted) return '';
+    if (s.dayNum < 2 || !s.stats.daysCounted || s.kind === 'count') return '';
     var st = s.stats;
     var h = '<section class="card"><h2>So far</h2><div class="stats">' +
       '<div><b>' + F.short(st.streak) + '</b><span>day streak</span></div>' +
@@ -244,12 +263,12 @@
       var cls = 'day', value = '';
       if (!inRange) cls += ' out';
       else if (!active) { cls += ' rest'; value = logged ? num(logged) : ''; }
-      else if (day > s.today) { cls += ' future'; value = num(target); }
+      else if (day > s.today) { cls += ' future'; value = s.kind === 'count' ? '' : num(target); }
       else {
         var made = logged > 0 && logged >= target - 1e-9;
-        if (day < s.today) cls += made ? ' met' : logged > 0 ? ' part' : ' miss';
+        if (day < s.today) cls += made ? ' met' : logged > 0 ? ' part' : target > 0 ? ' miss' : '';
         else if (made) cls += ' met';
-        value = num(logged);
+        value = s.kind === 'count' && !logged ? '' : num(logged);
       }
       if (day === s.today) cls += ' now';
       if (isCheckpoint[day]) cls += ' cp';
@@ -344,10 +363,34 @@
     return h;
   }
 
+  // Every week of a training goal: what it asks for and what was done.
+  function trainingCard(view, s) {
+    var p = s.plan, weeks = E.trainingWeeks(view), unit = esc(F.unit(view));
+    if (!weeks.length) return '';
+    return '<section class="card"><h2>Training weeks</h2><ul class="list week-list">' + weeks.map(function (w) {
+      var done = E.doneThrough(p, w.endDay) - E.doneThrough(p, w.startDay - 1), past = w.endDay < s.today, now = !past && w.startDay <= s.today;
+      return '<li class="' + (now ? 'now' : past ? 'past' : '') + '"><span class="span-name"><b>Week ' + w.n + (now ? ' · this week' : '') + '</b><span class="muted small">' +
+        esc(F.shortDate(E.dayToKey(w.startDay))) + ' to ' + esc(F.shortDate(E.dayToKey(w.endDay))) + ' · ' + PHASES[w.phase] + '</span></span>' +
+        '<span class="span-nums"><b' + (past && done < w.amount - 0.5 ? ' class="short"' : '') + '>' + (past || now ? num(done) + ' / ' : '') + num(w.amount) + '</b><span class="muted small">' + unit + '</span></span></li>';
+    }).join('') + '</ul><p class="muted small">Weeks climb to your biggest week, then ease off before the day. Each day\'s number is that week\'s amount shared over the days you train.</p></section>';
+  }
+  // Each one logged on a count goal, newest first.
+  function winsCard(view, s) {
+    var keys = Object.keys(view.logs || {}).filter(function (k) { return +view.logs[k] > 0; }).sort().reverse();
+    var h = '<section class="card"><h2>The ones you\'ve done</h2>';
+    if (!keys.length) return h + '<p class="muted">Nothing logged yet. Add your first on the Today tab, or tap a day on the Calendar.</p></section>';
+    return h + '<ul class="list">' + keys.map(function (k) {
+      var note = ((view.more || {})[k] || {}).note;
+      return '<li><button class="li-btn" data-act="day" data-key="' + k + '"><span>' + esc(note || F.unit(view)) + ' <span class="muted small">· ' + esc(F.longDate(k)) + '</span></span>' +
+        '<span>' + num(view.logs[k]) + '</span></button></li>';
+    }).join('') + '</ul></section>';
+  }
   function plan(goal, view, s) {
     var p = s.plan, unit = esc(F.unit(view));
     var from = Math.max(s.today, p.start), day, i;
     var h = history(view, s);
+    if (s.kind === 'event') h += trainingCard(view, s);
+    if (s.kind === 'count') return h + winsCard(view, s);
     if (s.status === 'after') return h;
     h += '<section class="card"><h2>Next 7 days</h2><ul class="list">';
     for (day = from, i = 0; day <= p.end && i < 7; day++, i++) {
@@ -459,44 +502,90 @@
   var CADENCE_CHOICES = [['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['quarterly', 'Every quarter'],
     ['half', 'Every half-year (Jun 30, Dec 31)'], ['yearly', 'Every year (Dec 31)']];
 
+  var KINDS = [
+    ['total', 'Add it up', 'A big number, built a little every day.', '100,000 push-ups · 1,000 miles · 50 books'],
+    ['event', 'Train for the day', 'One big day at the end. Build up to it week by week.', 'A marathon · a century ride · a big climb'],
+    ['count', 'Count the big ones', 'A handful of big wins, with no daily number.', '14 summits · 12 races · 6 personal records']];
+  var PHASES = { build: 'Build week', easy: 'Lighter week', peak: 'Biggest week', taper: 'Easing off', event: 'Week of the day' };
+  function kindOf(goal) { return goal.kind === 'event' || goal.kind === 'count' ? goal.kind : 'total'; }
+  function kindPicker() {
+    return '<main class="view editor"><section class="hero slim">' + brand() + '<h1>New goal</h1><p class="muted">What kind of goal is it?</p></section>' +
+      KINDS.map(function (k) {
+        return '<button class="card kind-card" data-act="kind" data-kind="' + k[0] + '"><b>' + k[1] + '</b><span>' + k[2] + '</span><span class="muted small">' + k[3] + '</span>' + V_chev() + '</button>';
+      }).join('') + (S.state.goals.length ? '<div class="btns"><button class="ghost" data-act="edit-cancel">Close</button></div>' : '') + '</main>';
+  }
   function editor(goal) {
     var isNew = !!goal.isNew, chosen = {};
+    if (isNew && !goal.kind) return kindPicker();
+    var kind = kindOf(goal), K = KINDS.filter(function (k) { return k[0] === kind; })[0], t = goal.train || {};
     (goal.cadences || []).forEach(function (c) { chosen[c.type] = c; });
     function check(name, value, on, label) {
       return '<label class="check"><input type="checkbox" name="' + name + '" value="' + value + '"' + (on ? ' checked' : '') + '> ' + label + '</label>';
     }
-    return '<main class="view editor"><section class="hero slim">' + brand() + '<h1>' + (isNew ? 'New goal' : 'Edit goal') + '</h1></section>' +
-      '<form id="ed" class="card form" data-form="editor">' +
-      '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" placeholder="What\'s the goal?" required></label>' +
-      '<label>Unit<input name="unit" value="' + esc(goal.unit) + '" maxlength="40" placeholder="Describe what you are counting"></label>' +
-      '<label>Total<input name="target" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + esc(F.inputNum(goal.target)) + '" placeholder="How many in all?" required></label>' +
-      '<div class="two"><label>Start<input name="start" type="date" value="' + esc(goal.start) + '" required></label>' +
-      '<label>Deadline<input name="end" type="date" value="' + esc(goal.end) + '" required></label></div>' +
-
-      '<fieldset id="subs"><legend>Sub-deadlines</legend>' +
-      '<p class="muted small">Pick any mix. Each one gets its own target, and the daily number works toward the nearest one.</p>' +
-      '<label class="check"><input type="checkbox" name="cad" value="days"' + (chosen.days ? ' checked' : '') + '> Every ' +
-      '<input class="inline" name="cadN" type="number" inputmode="numeric" min="1" value="' + esc(chosen.days ? chosen.days.n : '') + '" aria-label="Number of days"> days</label>' +
-      CADENCE_CHOICES.map(function (c) { return check('cad', c[0], chosen[c[0]], c[1]); }).join('') +
-      '<label class="row">Weeks start on <select name="weekStart">' + (goal.weekStart == null ? '<option value="" selected></option>' : '') +
+    function numField(label, name, value, hint) {
+      return '<label>' + label + '<input name="' + name + '" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + esc(F.inputNum(value == null ? '' : value)) + '" placeholder="' + hint + '" required></label>';
+    }
+    var weekStartRow = '<label class="row">Weeks start on <select name="weekStart">' + (goal.weekStart == null ? '<option value="" selected></option>' : '') +
       '<option value="1"' + (goal.weekStart === 1 ? ' selected' : '') + '>Monday</option>' +
-      '<option value="0"' + (goal.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label></fieldset>' +
+      '<option value="0"' + (goal.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label>';
+    var dates = '<div class="two"><label>Start<input name="start" type="date" value="' + esc(goal.start) + '" required></label>' +
+      '<label>' + (kind === 'event' ? 'The big day' : 'Deadline') + '<input name="end" type="date" value="' + esc(goal.end) + '" required></label></div>';
+    var h = '<main class="view editor"><section class="hero slim">' + brand() + '<h1>' + (isNew ? 'New goal' : 'Edit goal') + '</h1></section>' +
+      '<form id="ed" class="card form" data-form="editor">' +
+      '<p class="kind-line"><span><span class="kicker">' + K[1] + '</span><span class="muted small">' + K[2] + '</span></span>' +
+      (isNew ? '<button type="button" class="link" data-act="kind" data-kind="">Change</button>' : '') + '</p>';
 
-      '<fieldset><legend>Your own checkpoints</legend>' +
-      '<p class="muted small">Add a date. If you also enter a total to reach by then, the plan bends to hit it. Leave the total empty for an even split.</p>' +
-      '<div id="customs">' + (goal.custom || []).map(customRow).join('') + '</div>' +
-      '<button type="button" class="ghost" data-act="custom-add">Add checkpoint</button></fieldset>' +
+    if (kind === 'event') {
+      var weeks = t.peak > 0 && goal.start && goal.end && goal.end >= goal.start ? E.trainingWeeks(goal) : [], sum = 0;
+      h += '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" placeholder="What are you training for?" required></label>' +
+        '<label>Unit<input name="unit" value="' + esc(goal.unit) + '" maxlength="40" placeholder="What you count each week: miles, hours, laps"></label>' +
+        '<div class="two">' + numField('A week right now', 'from', t.from, 'What you do today') + numField('Biggest week', 'peak', t.peak, 'The most you\'ll build to') + '</div>' + dates +
+        '<fieldset><legend>The build-up</legend>' +
+        '<p class="muted small">Your weeks climb from where you are now to your biggest week, then ease off so you arrive fresh.</p>' +
+        '<label class="row">Ease off before the day <select name="taper">' + [['auto', 'Automatic'], ['0', 'Not at all'], ['1', '1 week'], ['2', '2 weeks'], ['3', '3 weeks']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (String(t.taper == null ? 'auto' : t.taper) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('') + '</select></label>' +
+        check('cutback', '1', t.cutback !== false, 'Make every fourth week lighter') + weekStartRow +
+        (weeks.length ? '<ul class="list week-list preview">' + weeks.map(function (w) {
+          sum += w.amount;
+          return '<li><span class="span-name"><b>Week ' + w.n + '</b><span class="muted small">' + esc(F.shortDate(E.dayToKey(w.startDay))) + ' · ' + PHASES[w.phase] + '</span></span><span class="span-nums"><b>' + num(w.amount) + '</b></span></li>';
+        }).join('') + '</ul><p class="small"><b>' + num(sum) + ' ' + esc(goal.unit || '') + '</b> in all over ' + F.plural(weeks.length, 'week') + '.</p>' : '') +
+        '<button type="button" class="ghost" data-act="ed-refresh">' + (weeks.length ? 'Update the weeks' : 'Show the weeks') + '</button></fieldset>';
+    } else {
+      h += '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" placeholder="What\'s the goal?" required></label>' +
+        '<label>Unit<input name="unit" value="' + esc(goal.unit) + '" maxlength="40" placeholder="' + (kind === 'count' ? 'What counts as one: summits, races' : 'Describe what you are counting') + '"></label>' +
+        numField('Total', 'target', goal.target, kind === 'count' ? 'How many?' : 'How many in all?') + dates +
+        '<fieldset id="subs"><legend>Sub-deadlines</legend>' +
+        '<p class="muted small">' + (kind === 'count' ? 'Pick any mix. Each one shows how many you should have by then.' : 'Pick any mix. Each one gets its own target, and the daily number works toward the nearest one.') + '</p>' +
+        '<label class="check"><input type="checkbox" name="cad" value="days"' + (chosen.days ? ' checked' : '') + '> Every ' +
+        '<input class="inline" name="cadN" type="number" inputmode="numeric" min="1" value="' + esc(chosen.days ? chosen.days.n : '') + '" aria-label="Number of days"> days</label>' +
+        CADENCE_CHOICES.map(function (c) { return check('cad', c[0], chosen[c[0]], c[1]); }).join('') + weekStartRow + '</fieldset>' +
+        '<fieldset><legend>Your own checkpoints</legend>' +
+        '<p class="muted small">Add a date. If you also enter a total to reach by then, the plan bends to hit it. Leave the total empty for an even split.</p>' +
+        '<div id="customs">' + (goal.custom || []).filter(function (c) { return c && !c.auto; }).map(customRow).join('') + '</div>' +
+        '<button type="button" class="ghost" data-act="custom-add">Add checkpoint</button></fieldset>';
+    }
 
-      '<fieldset><legend>Always off</legend><p class="muted small">Weekdays you never plan to do it. Single days off can be taken any time.</p><div class="dows">' +
-      F.DOW.map(function (name, dow) {
-        return '<label class="dowbox"><input type="checkbox" name="off" value="' + dow + '"' + ((goal.offDays || []).indexOf(dow) >= 0 ? ' checked' : '') + '><span>' + name + '</span></label>';
-      }).join('') + '</div></fieldset>' +
+    if (kind !== 'count') {
+      h += '<fieldset><legend>Always off</legend><p class="muted small">Weekdays you never plan to do it. Single days off can be taken any time.</p><div class="dows">' +
+        F.DOW.map(function (name, dow) {
+          return '<label class="dowbox"><input type="checkbox" name="off" value="' + dow + '"' + ((goal.offDays || []).indexOf(dow) >= 0 ? ' checked' : '') + '><span>' + name + '</span></label>';
+        }).join('') + '</div></fieldset>' +
+        '<fieldset><legend>When I fall short</legend>' +
+        '<label class="check"><input type="radio" name="catchUp" value="spread"' + (goal.catchUp === 'spread' ? ' checked' : '') + '> Spread it over the rest of the ' + (kind === 'event' ? 'week' : 'period') + '</label>' +
+        '<label class="check"><input type="radio" name="catchUp" value="next"' + (goal.catchUp === 'next' ? ' checked' : '') + '> Add it all to my next day</label></fieldset>';
+    }
+    var xs = goal.extras || [];
+    h += '<fieldset><legend>Also track</legend><p class="muted small">Up to two more numbers to log alongside it, like minutes, weight or elevation. They show in your report. Leave empty to skip.</p>' +
+      [0, 1].map(function (i) {
+        var x = xs[i] || {};
+        return '<div class="two extra-def"><label>Name<input name="xname" value="' + esc(x.name || '') + '" maxlength="24" placeholder="' + (i ? 'elevation (ft)' : 'minutes') + '"></label>' +
+          '<label>In the report<select name="xagg">' + [['total', 'Add it up'], ['average', 'Average'], ['best', 'Best']].map(function (o) {
+            return '<option value="' + o[0] + '"' + ((x.agg || 'total') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select></label></div>';
+      }).join('') + '</fieldset>';
 
-      '<fieldset><legend>When I fall short</legend>' +
-      '<label class="check"><input type="radio" name="catchUp" value="spread"' + (goal.catchUp === 'spread' ? ' checked' : '') + '> Spread it over the rest of the period</label>' +
-      '<label class="check"><input type="radio" name="catchUp" value="next"' + (goal.catchUp === 'next' ? ' checked' : '') + '> Add it all to my next day</label></fieldset>' +
-
-      '<p class="err" id="ed-err" role="alert"></p>' +
+    return h + '<p class="err" id="ed-err" role="alert"></p>' +
       '<div class="savebar">' + (S.state.goals.length ? '<button type="button" class="ghost" data-act="edit-cancel">Close</button>' : '') +
       '<button class="primary" type="submit">' + (isNew ? 'Start' : 'Save') + '</button></div></form>' +
       (isNew ? '' : '<section class="card"><button class="link danger" data-act="delete">Delete this goal' +
@@ -522,16 +611,19 @@
     var day = E.keyToDay(key), logged = +(view.logs[key] || 0);
     var standing = (view.offDays || []).indexOf(E.parts(day).dow) >= 0, rest = !!(view.restDays || {})[key];
     var future = day > s.today, canLog = S.canLog(goal);
-    var status = standing ? 'Always off' : rest ? 'Day off' : (future ? 'Planned target ' : 'Target ') + num(s.targets[day] || 0) + ' ' + esc(F.unit(view));
+    var status = s.kind === 'count' ? num(s.done) + ' of ' + num(s.target) + ' ' + esc(F.unit(view)) + ' so far'
+      : standing ? 'Always off' : rest ? 'Day off' : (future ? 'Planned target ' : 'Target ') + num(s.targets[day] || 0) + ' ' + esc(F.unit(view));
     var h = '<h2>' + esc(F.longDate(key)) + '</h2><p class="muted">Day ' + num(day - s.plan.start + 1) + ' · ' + status + '</p>';
     if (canLog && !future) {
       h += '<form data-form="setday" data-key="' + key + '"><label>Total for this day' +
         '<input id="dayval" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + (logged ? F.inputNum(logged) : '') + '"></label>' +
+        (s.kind === 'count' ? '<label>Which one?<input id="daynote" maxlength="200" autocomplete="off" value="' + esc(((view.more || {})[key] || {}).note || '') + '" placeholder="Optional"></label>' : '') +
+        extraInputs(view, (view.more || {})[key]) +
         '<div class="btns"><button class="primary" type="submit">Save</button></div></form>';
     } else if (!future) {
       h += '<p><b>' + num(logged) + '</b> logged</p>';
     }
-    if (canLog && !standing) {
+    if (canLog && !standing && s.kind !== 'count') {
       h += '<div class="btns"><button class="ghost" data-act="rest-toggle" data-key="' + key + '">' + (rest ? 'Put this day back on' : 'Take this day off') + '</button></div>';
     }
     var todays = D.reminders.prefs().reminders.filter(function (r) { return r.date === key; });
@@ -583,56 +675,72 @@
   // The way in, shown on Today and on the goal's page once the goal is reached or its deadline has passed.
   function reportCard(view, s) {
     if (!finished(view, s)) return '';
-    var reached = s.done >= s.target;
+    var event = s.kind === 'event', reached = event ? !!view.completed : s.done >= s.target;
     return '<section class="rows report-row"><button class="set-row" data-act="report"><span class="set-icon">' + icon('award') + '</span>' +
-      '<span class="set-text"><b>' + (reached ? 'See your completion report' : 'See your final report') + '</b><span>' +
-      (reached ? 'How every day went, and your certificate' : 'How every day went, and a copy to keep') + '</span></span>' + icon('chevron') + '</button></section>';
+      '<span class="set-text"><b>' + (event && !reached ? 'The big day is here' : reached ? 'See your completion report' : 'See your final report') + '</b><span>' +
+      (event && !reached ? 'Tell us how it went and get your certificate' : reached ? 'How every day went, and your certificate' : 'How every day went, and a copy to keep') + '</span></span>' + icon('chevron') + '</button></section>';
   }
-  function donut(c, total, rate) {
-    var at = 0, rings = [['hit', c.hit], ['partial', c.partial], ['missed', c.missed]].map(function (p) {
-      var share = total ? p[1] / total * 100 : 0, ring = share <= 0 ? '' :
-        '<circle class="donut-' + p[0] + '" cx="21" cy="21" r="15.915" pathLength="100" stroke-dasharray="' + share.toFixed(2) + ' ' + (100 - share).toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '"/>';
-      at += share; return ring;
-    }).join('');
-    return '<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="' + num(c.hit) + ' days hit, ' + num(c.partial) + ' partial, ' + num(c.missed) + ' missed">' +
-      '<circle class="donut-track" cx="21" cy="21" r="15.915"/><g transform="rotate(-90 21 21)">' + rings + '</g>' +
-      '<text x="21" y="21.5" class="donut-n">' + num(rate, 0) + '%</text><text x="21" y="26.6" class="donut-l">days hit</text></svg>';
+  // The ring is the goal itself: full when it was finished. Good and bad days are plain numbers beside it.
+  function donut(percent, label) {
+    var p = Math.max(0, Math.min(100, percent));
+    return '<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="' + num(p, 0) + '% ' + label + '">' +
+      '<circle class="donut-track" cx="21" cy="21" r="15.915"/><g transform="rotate(-90 21 21)">' +
+      (p > 0 ? '<circle class="donut-hit" cx="21" cy="21" r="15.915" pathLength="100" stroke-dasharray="' + p.toFixed(2) + ' ' + (100 - p).toFixed(2) + '"/>' : '') + '</g>' +
+      '<text x="21" y="21.5" class="donut-n">' + num(Math.floor(p + 1e-6), 0) + '%</text><text x="21" y="26.6" class="donut-l">' + label + '</text></svg>';
   }
-  function spanList(spans, unit) {
+  function spanList(spans, kind) {
     return '<ul class="list span-list">' + spans.map(function (p) {
       var made = p.done >= p.planned - 0.5;
       return '<li><span class="span-name"><b>' + esc(p.label) + '</b><span class="muted small">' + esc(F.shortDate(p.startKey)) + (p.endKey === p.startKey ? '' : ' to ' + esc(F.shortDate(p.endKey))) +
-        ' · ' + num(p.hit) + ' hit, ' + num(p.missed) + ' missed' + (p.off ? ', ' + num(p.off) + ' off' : '') + '</span></span>' +
+        (kind === 'count' ? '' : ' · ' + num(p.hit) + ' hit, ' + num(p.missed) + ' missed' + (p.off ? ', ' + num(p.off) + ' off' : '')) + '</span></span>' +
         '<span class="span-nums"><b' + (made ? '' : ' class="short"') + '>' + num(p.done) + '</b><span class="muted small">of ' + num(p.planned) + '</span></span></li>';
     }).join('') + '</ul>';
   }
-  function report(view, s) {
-    var r = window.DeadlineReport.build(E, view, s.todayKey), c = r.counts, unit = esc(F.unit(view));
-    var words = r.reached
-      ? 'You set out to do ' + num(r.target) + ' ' + unit + ' by ' + esc(F.shortDate(r.endKey)) + ' and finished on ' + esc(F.longDate(r.finishedKey)) + ', ' + F.plural(r.daysTaken, 'day') + ' after you started.'
+  function report(goal, view, s) {
+    var r = window.DeadlineReport.build(E, view, s.todayKey), c = r.counts, unit = esc(F.unit(view)), kind = r.kind;
+    var fmt = { num: function (n, dec) { return n >= 100000 ? F.short(n) : num(n, dec); }, date: F.shortDate, short: F.shortDate };
+    var words = kind === 'event'
+      ? (r.reached ? 'You trained ' + F.plural(r.weeks.length, 'week') + ' for this, logged ' + num(r.done) + ' ' + unit + ' along the way, and did it.'
+        : 'Your plan was ' + num(r.target) + ' ' + unit + ' over ' + F.plural(r.weeks.length, 'week') + '. You logged ' + num(r.done) + '.')
+      : r.reached ? 'You set out to do ' + num(r.target) + ' ' + unit + ' by ' + esc(F.shortDate(r.endKey)) + ' and finished on ' + esc(F.longDate(r.finishedKey)) + ', ' + F.plural(r.daysTaken, 'day') + ' after you started.'
       : 'You set out to do ' + num(r.target) + ' ' + unit + ' by ' + esc(F.shortDate(r.endKey)) + ' and got to ' + num(r.done) + ', which is ' + num(r.short) + ' short.';
     var h = '<div class="page-head"><div class="page-bar"><button class="back" data-act="report-back">' + icon('back') + '<span>Back</span></button></div>' +
       '<h1 class="page-title">' + (r.reached ? 'Completion report' : 'Final report') + '</h1></div>' +
       '<section class="hero report-hero"><div class="kicker">' + esc(view.name || 'Untitled') + '</div>' +
-      '<div class="big">' + num(r.done) + '</div><div class="big-sub">' + unit + ' completed</div>' +
+      '<div class="big">' + num(r.done) + '</div><div class="big-sub">' + unit + (kind === 'event' ? ' trained' : ' completed') + '</div>' +
       '<div class="report-head">' + esc(r.headline) + '</div>' +
-      '<div class="hero-foot"><span>' + esc(F.shortDate(r.startKey)) + ' to ' + esc(F.shortDate(r.endKey)) + '</span><span>' + num(r.percent, 0) + '% of ' + num(r.target) + '</span></div></section>' +
-      '<section class="card"><h2>How you did</h2><p>' + words + '</p>' +
-      '<div class="donut-row">' + donut(c, r.counted, r.hitRate) + '<ul class="donut-key">' +
-      '<li><i class="key-hit"></i><b>' + num(c.hit) + '</b> days hit</li>' +
-      '<li><i class="key-partial"></i><b>' + num(c.partial) + '</b> partial days</li>' +
-      '<li><i class="key-missed"></i><b>' + num(c.missed) + '</b> missed days</li>' +
-      '<li><i class="key-off"></i><b>' + num(c.off) + '</b> days off</li></ul></div>' +
-      '<div class="stats"><div><b>' + F.short(r.longestStreak) + '</b><span>longest streak</span></div>' +
-      '<div><b>' + F.short(r.best.amount) + '</b><span>best day' + (r.best.key ? ', ' + esc(F.shortDate(r.best.key)) : '') + '</span></div>' +
-      '<div><b>' + num(r.average, r.decimals || (r.average < 100 ? 1 : 0)) + '</b><span>average per active day</span></div></div></section>' +
+      '<div class="hero-foot"><span>' + esc(F.shortDate(r.startKey)) + ' to ' + esc(F.shortDate(r.endKey)) + '</span><span>' + num(r.percent, 0) + '% of ' + num(r.target) + '</span></div></section>';
+    // Only the person can say whether the day itself happened.
+    if (kind === 'event' && S.canEdit(goal)) {
+      h += r.completed
+        ? '<section class="card"><div class="card-head"><h2>The big day</h2><button class="link" data-act="event-undo">Change</button></div><p><b class="good-t">Done.</b> ' + (r.result ? 'Result: ' + esc(r.result) : 'No result entered.') + '</p></section>'
+        : '<section class="card recap"><h2>Did you do it?</h2><p class="muted small">Say so and your report becomes a certificate. Add a result if you have one, like a finish time.</p>' +
+          '<form class="form" data-form="eventdone"><label>Result<input name="result" maxlength="60" autocomplete="off" placeholder="Optional, like 3:58:12"></label>' +
+          '<div class="btns"><button class="primary" type="submit">Yes, I did it</button></div></form></section>';
+    }
+    h += '<section class="card"><h2>How you did</h2><p>' + words + '</p>' +
+      '<div class="donut-row">' + donut(r.ring, kind === 'event' && r.reached ? 'done' : 'of the goal') + '<ul class="donut-key">' +
+      (kind === 'count' ? '<li><b>' + num(r.done) + '</b> ' + unit + '</li><li><b>' + num(r.wins.length) + '</b> days out</li><li><b>' + num(r.totalDays) + '</b> days in all</li>'
+        : '<li><b>' + num(c.hit) + '</b> days hit</li><li><b>' + num(c.partial) + '</b> partial days</li><li><b>' + num(c.missed) + '</b> missed days</li><li><b>' + num(c.off) + '</b> days off</li>') +
+      '</ul></div><div class="stats six">' + window.DeadlineReport.tiles(r, fmt).map(function (t) {
+        return '<div><b>' + esc(t[1]) + '</b><span>' + esc(t[0].toLowerCase()) + (t[2] ? '<br>' + esc(t[2]) : '') + '</span></div>';
+      }).join('') + '</div>' +
+      (r.extras.length ? '<ul class="list extra-list">' + r.extras.map(function (x) {
+        return '<li><span>' + esc(x.name) + ' <span class="muted small">· ' + (x.agg === 'average' ? 'average' : x.agg === 'best' ? 'best' : 'total') + ' over ' + F.plural(x.days, 'day') + '</span></span><b>' + num(x.value, x.agg === 'average' ? 1 : undefined) + '</b></li>';
+      }).join('') + '</ul>' : '') + '</section>' +
       '<section class="card"><h2>' + (r.reached ? 'Your certificate' : 'Keep a copy') + '</h2>' +
       '<p class="muted small">' + (r.reached ? 'A one-page certificate of completion, and a separate full record with every day, week and month.'
         : 'A one-page final report, and a separate full record with every day, week and month.') + '</p>' +
       '<div class="btns stack"><button class="primary" data-act="pdf" data-kind="certificate">' + (r.reached ? 'Download certificate (PDF)' : 'Download final report (PDF)') + '</button>' +
-      '<button class="ghost" data-act="pdf" data-kind="record">Download full record (PDF)</button></div></section>' +
-      '<section class="card"><h2>By month</h2>' + spanList(r.months, unit) + '</section>' +
-      '<section class="card"><details class="weeks"><summary><h2>By week</h2><span class="muted small">' + F.plural(r.weeks.length, 'week') + '</span></summary>' + spanList(r.weeks, unit) + '</details></section>';
+      '<button class="ghost" data-act="pdf" data-kind="record">Download full record (PDF)</button></div></section>';
+    if (kind === 'count' && r.wins.length) {
+      h += '<section class="card"><h2>Each one</h2><ul class="list span-list">' + r.wins.map(function (w, i) {
+        return '<li><span class="span-name"><b>' + esc(w.note || unit + ' ' + (i + 1)) + '</b><span class="muted small">' + esc(F.longDate(w.key)) + '</span></span>' +
+          '<span class="span-nums"><b>' + num(w.cum) + '</b><span class="muted small">so far</span></span></li>';
+      }).join('') + '</ul></section>';
+    }
+    h += '<section class="card"><h2>By month</h2>' + spanList(r.months, kind) + '</section>' +
+      '<section class="card"><details class="weeks"><summary><h2>By week</h2><span class="muted small">' + F.plural(r.weeks.length, 'week') + '</span></summary>' + spanList(r.weeks, kind) + '</details></section>';
     return h;
   }
 

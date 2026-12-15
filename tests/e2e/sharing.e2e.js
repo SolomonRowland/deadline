@@ -31,6 +31,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await sam.click('[data-cloud=mode][data-mode=up]');
   await sam.fill('input[name=name]', 'Sam'); await sam.fill('input[name=email]', 'sam@example.test'); await sam.fill('input[name=password]', 'password1');
   await sam.click('form[data-cloud=auth] button[type=submit]');
+  await sam.click('[data-act=kind][data-kind=total]');
   await sam.waitForSelector('#ed');
   await sam.fill('input[name=name]', '100K push-ups'); await sam.fill('input[name=target]', '100000'); await sam.fill('input[name=unit]', 'push-ups');
   await sam.fill('input[name=start]', '2027-01-01'); await sam.fill('input[name=end]', '2027-12-31');

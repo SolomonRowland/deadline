@@ -7,6 +7,12 @@
 //   missed   an active day with a target and nothing logged
 //   off      a day off (anything logged on it still counts toward the total)
 //   free     nothing was due (the goal was already reached, or the plan asked for nothing)
+//
+// Goal types change what the report is about, not its shape:
+//   total   days hit and missed, streaks, the daily average
+//   event   training weeks hit, the biggest week, and whether the day itself was done (goal.completed, goal.result)
+//   count   each one logged (with its name), the gaps between them and the best month; there are no missed days
+// Extra things tracked per day (goal.extras, goal.more) are summed, averaged or their best taken.
 (function (root) {
   'use strict';
   var EPS = 1e-9;
@@ -16,6 +22,8 @@
   function isFinished(E, goal, todayKey) {
     var plan = E.buildPlan(goal), today = E.keyToDay(todayKey || E.localTodayKey());
     if (!(plan.total > 0) || today < plan.start) return false;
+    // Training ends on the day itself, however much was logged along the way.
+    if (plan.kind === 'event') return today >= plan.end || !!goal.completed;
     return today > plan.end || E.doneThrough(plan, Math.min(today, plan.end)) >= plan.total - EPS;
   }
 
@@ -23,7 +31,7 @@
     var plan = E.buildPlan(goal), today = E.keyToDay(todayKey || E.localTodayKey());
     var last = Math.min(today, plan.end), total = plan.total;
     var round = function (x) { return plan.decimals ? Math.round(x * 10) / 10 : Math.round(x); };
-    var logs = goal.logs || {};
+    var logs = goal.logs || {}, more = goal.more || {}, kind = plan.kind, wins = [];
 
     var days = [], counts = { hit: 0, partial: 0, missed: 0, off: 0, free: 0 };
     var best = { amount: 0, key: null }, finishedDay = null;
@@ -31,13 +39,15 @@
     for (day = plan.start; day <= last; day++) {
       var key = E.dayToKey(day), done = +logs[key] || 0, active = E.isActive(plan, day);
       var target = active ? E.targetOn(plan, day) : 0, cum = E.doneThrough(plan, day);
-      var status = !active ? 'off' : done > 0 && done >= target - EPS ? 'hit' : done > 0 ? 'partial' : target > EPS ? 'missed' : 'free';
+      var status = plan.loose ? (done > 0 ? 'hit' : active ? 'free' : 'off')
+        : !active ? 'off' : done > 0 && done >= target - EPS ? 'hit' : done > 0 ? 'partial' : target > EPS ? 'missed' : 'free';
+      if (plan.loose && done > 0) wins.push({ key: key, amount: done, cum: cum, note: (more[key] && more[key].note) || '' });
       counts[status]++;
       if (done > best.amount) best = { amount: done, key: key };
       if (finishedDay == null && total > 0 && cum >= total - EPS) finishedDay = day;
       if (status === 'hit') { streak++; if (streak > longest) { longest = streak; longestEnd = key; } }
       else if (status === 'partial' || status === 'missed') streak = 0;
-      days.push({ day: day, key: key, dow: E.parts(day).dow, target: target, done: done, cum: cum, pace: E.paceThrough(plan, day), status: status });
+      days.push({ day: day, key: key, dow: E.parts(day).dow, target: target, done: done, cum: cum, pace: E.paceThrough(plan, day), status: status, more: more[key] || null });
     }
 
     // Totals for a run of days: what the steady pace planned, what was done, and how the days went.
@@ -66,7 +76,25 @@
     var daysEarly = reached && finishedDay != null ? plan.end - finishedDay : 0;
     var headline = !reached ? Math.floor(doneAll / total * 100) + '% of the goal'
       : daysEarly > 0 ? 'Finished ' + daysEarly + (daysEarly === 1 ? ' day' : ' days') + ' early' : 'Finished on deadline day';
+    var weeksHit = weeks.filter(function (w) { return w.done > 0 && w.done >= w.planned - 0.5; }).length;
+    var bestOf = function (list) { return list.reduce(function (b, x) { return x.done > b.done ? x : b; }, { done: 0, label: '' }); };
+    if (kind === 'event') {
+      // The app can't know whether the day happened: the person says so on the report page.
+      reached = !!goal.completed; daysEarly = 0; finishedDay = reached ? plan.end : null;
+      headline = !reached ? Math.floor(doneAll / total * 100) + '% of the training plan' : goal.result ? 'Result: ' + goal.result : 'Trained for it and did it';
+    }
+    // Extra things tracked alongside the main number.
+    var extras = (goal.extras || []).filter(function (x) { return x && x.name; }).map(function (x) {
+      var sum = 0, n = 0, top = 0;
+      days.forEach(function (d) { var v = d.more ? +d.more[x.id] : NaN; if (v > 0) { sum += v; n++; if (v > top) top = v; } });
+      return { id: x.id, name: x.name, agg: x.agg, days: n, value: x.agg === 'average' ? (n ? sum / n : 0) : x.agg === 'best' ? top : sum };
+    });
     return {
+      kind: kind, completed: !!goal.completed, result: goal.result || '', extras: extras, wins: wins,
+      weeksHit: weeksHit, bestWeek: bestOf(weeks), bestMonth: bestOf(months),
+      gap: wins.length > 1 ? (E.keyToDay(wins[wins.length - 1].key) - E.keyToDay(wins[0].key)) / (wins.length - 1) : 0,
+      // The ring on the certificate is the goal itself: full when it was finished.
+      ring: Math.min(100, kind === 'event' ? (reached ? 100 : doneAll / total * 100) : total ? doneAll / total * 100 : 0),
       name: goal.name || 'Goal', unit: goal.unit || 'done', decimals: plan.decimals,
       target: total, done: doneAll, percent: total ? doneAll / total * 100 : 0, reached: reached,
       over: Math.max(0, doneAll - total), short: Math.max(0, total - doneAll),
@@ -80,7 +108,37 @@
     };
   }
 
-  var api = { build: build, isFinished: isFinished };
+  // The six numbers under the headline, for the report page and the certificate.
+  // f: { num(n, decimals), date(key), short(key) } so each screen formats its own way. Returns [label, value, note].
+  function tiles(r, f) {
+    var c = r.counts, s = function (n, word) { return f.num(n) + ' ' + word + (n === 1 ? '' : 's'); };
+    if (r.kind === 'event') return [
+      ['Weeks hit', f.num(r.weeksHit), 'of ' + s(r.weeks.length, 'week')],
+      ['Biggest week', f.num(r.bestWeek.done), r.bestWeek.label],
+      ['Longest day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
+      ['Days trained', f.num(c.hit + c.partial), 'of ' + s(r.days.length, 'day')],
+      ['Days off', f.num(c.off), 'planned rest'],
+      ['Weekly average', f.num(r.weeks.length ? r.done / r.weeks.length : 0), 'per week']];
+    if (r.kind === 'count') {
+      var first = r.wins[0], last = r.wins[r.wins.length - 1];
+      return [
+        ['Days out', f.num(r.wins.length), 'days with one logged'],
+        ['Best month', f.num(r.bestMonth.done), r.bestMonth.label],
+        ['Biggest day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
+        ['Average gap', f.num(r.gap), r.wins.length > 1 ? 'days between' : 'only one day logged'],
+        ['First', first ? f.short(first.key) : '-', first ? first.note || f.date(first.key) : ''],
+        ['Last', last ? f.short(last.key) : '-', last ? last.note || f.date(last.key) : '']];
+    }
+    return [
+      ['Days hit', f.num(c.hit), 'of ' + s(r.counted, 'active day')],
+      ['Days missed', f.num(c.missed), c.partial ? 'plus ' + f.num(c.partial) + ' partial' : 'nothing logged'],
+      ['Days off', f.num(c.off), 'planned rest'],
+      ['Longest streak', f.num(r.longestStreak), r.longestStreak === 1 ? 'day in a row' : 'days in a row'],
+      ['Best day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
+      ['Daily average', f.num(r.average, r.decimals), 'per active day']];
+  }
+
+  var api = { build: build, isFinished: isFinished, tiles: tiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineReport = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -19,6 +19,7 @@
     invites: [], shares: [], sharedWithMe: [], profiles: {}, joinInfo: null, joinCode: '',
     auth: { mode: 'in', msg: '', busy: false }, inviteLink: null
   };
+  try { C.v2 = localStorage.getItem('deadline.cloudV2') === '1'; } catch (e) { C.v2 = false; }
 
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
@@ -48,7 +49,52 @@
   // ---------- mapping ----------
   function toRow(g) {
     return { id: g.id, name: g.name || '', unit: g.unit || '', target: +g.target, start_date: g.start, end_date: g.end,
-      cadences: g.cadences || [], week_start: g.weekStart === 0 ? 0 : 1, custom: g.custom || [], off_days: g.offDays || [], catch_up: g.catchUp === 'next' ? 'next' : 'spread' };
+      cadences: g.cadences || [], week_start: g.weekStart === 0 ? 0 : 1, custom: g.custom || [], off_days: g.offDays || [], catch_up: g.catchUp === 'next' ? 'next' : 'spread',
+      settings: settingsOf(g) };
+  }
+  // The goal type and what goes with it live in one `settings` column, added in version 2.5 of the database.
+  // Until that upgrade has been run in Supabase (C.v2), they stay on this phone and nothing new is sent.
+  function settingsOf(g) {
+    var out = { kind: g.kind === 'event' || g.kind === 'count' ? g.kind : 'total' };
+    if (g.train) out.train = g.train;
+    if (g.extras && g.extras.length) out.extras = g.extras;
+    if (g.completed) out.completed = true;
+    if (g.result) out.result = String(g.result).slice(0, 60);
+    return out;
+  }
+  function applySettings(g, set) {
+    set = set || {};
+    g.kind = set.kind === 'event' || set.kind === 'count' ? set.kind : 'total';
+    g.train = set.train || null; g.extras = set.extras || []; g.completed = !!set.completed; g.result = set.result || '';
+    return g;
+  }
+  function hasSettings(g) { return g.kind === 'event' || g.kind === 'count' || (g.extras && g.extras.length) || g.completed || g.result; }
+  var V2 = 'deadline.cloudV2', KEEP = 'deadline.keep';
+  // Before the upgrade, what the database can't hold yet is also written here, so it survives a restart mid-sync.
+  function kept() { try { return JSON.parse(lsGet(KEEP) || '{}'); } catch (e) { return {}; } }
+  function remember(op) {
+    if (C.v2) return;
+    var all = kept(), e = all[op.id] = all[op.id] || { more: {} };
+    if (op.t === 'deadline') e.settings = op.row.settings;
+    else if (op.t === 'log' && op.more !== undefined) { if (op.more && op.amount > 0) e.more[op.day] = op.more; else delete e.more[op.day]; }
+    else if (op.t === 'logs' && op.more) Object.assign(e.more, op.more);
+    else if (op.t === 'delete') delete all[op.id];
+    else return;
+    lsSet(KEEP, JSON.stringify(all));
+  }
+  function probe() {
+    if (C.v2 || C.probed) return Promise.resolve();
+    C.probed = true;
+    return Promise.all([C.sb.from('deadlines').select('settings').range(0, 0), C.sb.from('logs').select('extra').range(0, 0)]).then(function (r) {
+      if (r[0].error || r[1].error) return;
+      C.v2 = true; lsSet(V2, '1'); lsSet(KEEP, null);
+      // The upgrade has just been run: send up anything that was waiting on this phone.
+      C.app.state().goals.forEach(function (g) {
+        if (g.ownerId === C.user.id && hasSettings(g)) queue({ t: 'deadline', id: g.id, row: toRow(g) }, true);
+        if (g.more && Object.keys(g.more).length) queue({ t: 'logs', id: g.id, days: JSON.parse(JSON.stringify(g.logs || {})), more: JSON.parse(JSON.stringify(g.more)) }, true);
+      });
+      flush();
+    }, function () { C.probed = false; });
   }
   function nameOf(uid) {
     var p = C.profiles[uid];
@@ -94,7 +140,7 @@
       if (!UUID.test(g.id)) g.id = uuid();
       g.ownerId = C.user.id; g.role = 'owner';
       queue({ t: 'deadline', id: g.id, row: toRow(g) }, true);
-      if (Object.keys(g.logs || {}).length) queue({ t: 'logs', id: g.id, days: JSON.parse(JSON.stringify(g.logs)) }, true);
+      if (Object.keys(g.logs || {}).length) queue({ t: 'logs', id: g.id, days: JSON.parse(JSON.stringify(g.logs)), more: g.more && Object.keys(g.more).length ? JSON.parse(JSON.stringify(g.more)) : undefined }, true);
       if (Object.keys(g.restDays || {}).length) queue({ t: 'rest', id: g.id, rest: g.restDays }, true);
     });
     if (local.length) { C.app.save(); C.app.toast('Moved ' + local.length + ' goal' + (local.length === 1 ? '' : 's') + ' into your account'); }
@@ -117,6 +163,7 @@
   function keyOf(op) { return op.t === 'log' ? 'log:' + op.id + ':' + op.day : op.t + ':' + op.id; }
   function queue(op, quiet) {
     if (!C.enabled || !C.user) return;
+    remember(op);
     if (op.t === 'delete' || op.t === 'leave') {
       C.outbox = C.outbox.filter(function (o) { return o.id !== op.id; });
       C.outbox.push(op);
@@ -130,13 +177,18 @@
   }
   function send(op) {
     var sb = C.sb, me = C.user.id;
-    if (op.t === 'deadline') return sb.from('deadlines').upsert(op.row, { onConflict: 'id' });
+    if (op.t === 'deadline') {
+      var row = Object.assign({}, op.row);
+      if (!C.v2) delete row.settings;
+      return sb.from('deadlines').upsert(row, { onConflict: 'id' });
+    }
+    var extra = function (m) { return C.v2 && m !== undefined ? { extra: m && Object.keys(m).length ? m : null } : {}; };
     if (op.t === 'log') return op.amount > 0
-      ? sb.from('logs').upsert({ deadline_id: op.id, user_id: me, day: op.day, amount: op.amount }, { onConflict: 'deadline_id,user_id,day' })
+      ? sb.from('logs').upsert(Object.assign({ deadline_id: op.id, user_id: me, day: op.day, amount: op.amount }, extra(op.more)), { onConflict: 'deadline_id,user_id,day' })
       : sb.from('logs').delete().match({ deadline_id: op.id, user_id: me, day: op.day });
     if (op.t === 'logs') {
       var rows = Object.keys(op.days).filter(function (day) { return +op.days[day] > 0; })
-        .map(function (day) { return { deadline_id: op.id, user_id: me, day: day, amount: +op.days[day] }; });
+        .map(function (day) { return Object.assign({ deadline_id: op.id, user_id: me, day: day, amount: +op.days[day] }, op.more ? extra(op.more[day] || null) : {}); });
       return rows.length ? sb.from('logs').upsert(rows, { onConflict: 'deadline_id,user_id,day' }) : Promise.resolve({});
     }
     if (op.t === 'rest') return sb.from('members').update({ rest_days: op.rest }).match({ deadline_id: op.id, user_id: me });
@@ -156,6 +208,8 @@
       C.flushing = false;
       if (isNetwork(e)) { C.err = ''; return; }
       if (isAuthError(e)) { C.err = 'Your sign-in ran out. Sign out and back in to sync. Your changes are safe on this phone.'; C.app.render(); return; }
+      // The database hasn't had its 2.5 upgrade after all: send it again the old way.
+      if (C.v2 && /settings|extra/.test(String(e && e.message)) && /column/i.test(String(e && e.message))) { C.v2 = false; lsSet(V2, null); return flush(); }
       // The server refused it (no permission, or bad data): drop it so the rest can go, and say so.
       if (C.outbox[0] === op) C.outbox.shift();
       saveOutbox(); C.err = friendly(e); C.app.toast('Couldn\'t save a change: ' + C.err); C.app.render();
@@ -179,10 +233,10 @@
     if (!C.enabled || !C.user) return Promise.resolve();
     if (C.pulling) { C.pullAgain = true; return Promise.resolve(); }
     C.pulling = true;
-    return Promise.all([
-      all('deadlines', '*'), all('members', 'deadline_id,user_id,role,rest_days,joined_at'), all('logs', 'deadline_id,user_id,day,amount'),
+    return probe().then(function () { return Promise.all([
+      all('deadlines', '*'), all('members', 'deadline_id,user_id,role,rest_days,joined_at'), all('logs', 'deadline_id,user_id,day,amount' + (C.v2 ? ',extra' : '')),
       all('profiles', 'id,name,email'), all('invites', '*'), all('account_shares', '*')
-    ]).then(function (r) {
+    ]); }).then(function (r) {
       C.profiles = {}; r[3].forEach(function (p) { C.profiles[p.id] = p; });
       C.invites = r[4]; C.shares = r[5].filter(function (s) { return s.owner_id === C.user.id; });
       C.sharedWithMe = r[5].filter(function (s) { return s.member_id === C.user.id; });
@@ -203,26 +257,31 @@
     } catch (e) { /* ignore */ }
   }
   function build(rows, members, logs) {
-    var me = C.user.id, prev = {};
+    var me = C.user.id, prev = {}, keep = C.v2 ? {} : kept();
     C.app.state().goals.forEach(function (g) { prev[g.id] = g; });
     return rows.map(function (r) {
       var ms = members.filter(function (m) { return m.deadline_id === r.id; });
       var mine = ms.filter(function (m) { return m.user_id === me; })[0];
       var people = {};
-      ms.forEach(function (m) { people[m.user_id] = { role: m.role, restDays: m.rest_days || {}, logs: {}, joined: m.joined_at }; });
+      ms.forEach(function (m) { people[m.user_id] = { role: m.role, restDays: m.rest_days || {}, logs: {}, more: {}, joined: m.joined_at }; });
       logs.forEach(function (l) {
         if (l.deadline_id !== r.id) return;
-        if (!people[l.user_id]) people[l.user_id] = { role: 'participant', restDays: {}, logs: {} };
+        if (!people[l.user_id]) people[l.user_id] = { role: 'participant', restDays: {}, logs: {}, more: {} };
         people[l.user_id].logs[l.day] = +l.amount;
+        if (l.extra) people[l.user_id].more[l.day] = l.extra;
       });
       var old = prev[r.id] || {};
-      return {
+      // Before the database upgrade, the goal type and extras are whatever this phone already had.
+      var held = keep[r.id] || {}, heldMore = old.more || held.more || {};
+      if (!C.v2 && people[me]) people[me].more = heldMore;
+      return applySettings({
         id: r.id, ownerId: r.owner_id, role: mine ? mine.role : 'account', name: r.name, unit: r.unit, target: +r.target,
         start: r.start_date, end: r.end_date, cadences: r.cadences || [], weekStart: r.week_start, custom: r.custom || [],
         offDays: r.off_days || [], catchUp: r.catch_up, people: people,
         logs: (people[me] && people[me].logs) || {}, restDays: (mine && mine.rest_days) || {},
+        more: (people[me] && people[me].more) || (C.v2 ? {} : heldMore),
         quick: old.quick, created: Date.parse(r.created_at) || 0
-      };
+      }, C.v2 ? r.settings : prev[r.id] ? settingsOf(old) : held.settings);
     }).sort(function (a, b) { return a.created - b.created; });
   }
   function applyOutbox(goals) {
@@ -230,16 +289,20 @@
     C.outbox.forEach(function (op) {
       var g = by[op.id];
       if (op.t === 'deadline') {
-        if (!g) { g = by[op.id] = { id: op.id, ownerId: C.user.id, role: 'owner', logs: {}, restDays: {}, people: {}, created: Date.now() }; goals.push(g); }
+        if (!g) { g = by[op.id] = { id: op.id, ownerId: C.user.id, role: 'owner', logs: {}, restDays: {}, more: {}, people: {}, created: Date.now() }; goals.push(g); }
         var r = op.row;
         Object.assign(g, { name: r.name, unit: r.unit, target: r.target, start: r.start_date, end: r.end_date, cadences: r.cadences, weekStart: r.week_start, custom: r.custom, offDays: r.off_days, catchUp: r.catch_up });
+        if (r.settings) applySettings(g, r.settings);
       } else if (!g) return;
-      else if (op.t === 'log') { if (op.amount > 0) g.logs[op.day] = op.amount; else delete g.logs[op.day]; }
-      else if (op.t === 'logs') Object.keys(op.days).forEach(function (day) { g.logs[day] = +op.days[day]; });
+      else if (op.t === 'log') {
+        if (op.amount > 0) g.logs[op.day] = op.amount; else delete g.logs[op.day];
+        if (op.more !== undefined) { g.more = g.more || {}; if (op.more && op.amount > 0) g.more[op.day] = op.more; else delete g.more[op.day]; }
+      }
+      else if (op.t === 'logs') { Object.keys(op.days).forEach(function (day) { g.logs[day] = +op.days[day]; }); if (op.more) g.more = Object.assign(g.more || {}, op.more); }
       else if (op.t === 'rest') g.restDays = op.rest;
       else if (op.t === 'delete' || op.t === 'leave') { goals.splice(goals.indexOf(g), 1); delete by[op.id]; }
     });
-    goals.forEach(function (g) { if (C.user) { g.people = g.people || {}; var p = g.people[C.user.id]; if (p) { p.logs = g.logs; p.restDays = g.restDays; } } });
+    goals.forEach(function (g) { if (C.user) { g.people = g.people || {}; var p = g.people[C.user.id]; if (p) { p.logs = g.logs; p.restDays = g.restDays; p.more = g.more; } } });
     return goals;
   }
 

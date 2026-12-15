@@ -98,3 +98,10 @@ You'll need the private keys file Claude gave you (`push-keys.md` in this projec
 - Invite links work once and last 14 days. Send them by text.
 - On the Team board, tap anyone to see their calendar and plan. Tap **Back to mine** to return.
 - Each person has their own days off, so your rest days never change a friend's targets.
+
+## Upgrading to version 2.5 (goal types and extra numbers)
+
+The app works without this, but new goal types and extra numbers only sync between devices after it.
+
+1. In Supabase, open **SQL Editor**, paste the whole of `supabase/upgrade-2.5.sql` and press **Run**. It is safe to run more than once.
+2. Open **Edge Functions**, open `notify`, replace its code with `supabase/functions/notify/index.ts` and deploy. Do the same for `team-ping`. This stops daily nudges for "Count the big ones" goals.
