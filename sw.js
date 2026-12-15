@@ -1,5 +1,5 @@
 // Deadline offline cache. Bump VERSION whenever a file changes so phones pick up the update.
-var VERSION = 'deadline-v19';
+var VERSION = 'deadline-v20';
 var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/notify.js', './js/store.js', './js/views.js', './js/help.js', './js/reminders.js', './js/settings.js', './js/cloud.js', './js/app.js', './js/config.js', './vendor/supabase.js', './manifest.webmanifest', './img/smoke.webp', './fonts/chakra-petch-500.woff2', './fonts/chakra-petch-600.woff2', './fonts/chakra-petch-700.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', function (e) {
     return res;
   }).catch(function () { return caches.open(VERSION).then(function (c) { return c.match(e.request).then(function (r) { return r || c.match('./index.html'); }); }); }));
 });
-// A push from the Deadline server: show it, and set the app icon badge to what's left today.
+// A push from the Deadline server: show it, and set the app icon badge to how many goals still need something today.
 self.addEventListener('push', function (e) {
   var m = {};
   try { m = e.data ? e.data.json() : {}; } catch (err) { m = { body: e.data ? e.data.text() : '' }; }

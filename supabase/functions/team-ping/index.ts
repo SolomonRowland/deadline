@@ -398,7 +398,7 @@ import webpush from 'npm:web-push@3.6.7';
 //   weekly    'HH:MM' or null   a recap of the last 7 days, on `weeklyDay` (0 = Sunday)
 //   checkpoints  true/false     the sub-deadline heads-up
 //   team      true/false        "Alex just logged 450" on shared deadlines
-//   badge     true/false        what's left today on the app icon
+//   badge     true/false        how many goals still need something today, on the app icon
 //   reminders [{ id, date: 'YYYY-MM-DD', time: 'HH:MM', note }]   one-time reminders added on the calendar
 (function (root) {
   'use strict';
@@ -483,6 +483,10 @@ import webpush from 'npm:web-push@3.6.7';
     return { kind: 'weekly', title: (goal.name || 'Deadline') + ': your week', body: body };
   }
 
+  // A goal still needs something today: it's running, today isn't a day off, and at least 1 is left.
+  // The app icon counts these goals (not the amounts, which can be different units).
+  function owes(s) { return s.status === 'active' && !s.isRest && Math.round(s.todayLeft) > 0; }
+  function badgeCount(E, goals, todayKey) { return goals.filter(function (g) { return owes(E.summary(g, todayKey)); }).length; }
   // Everything due right now for one phone.
   //   goals     the deadlines this person takes part in, with their own logs and days off
   //   prefs     the phone's settings
@@ -492,9 +496,9 @@ import webpush from 'npm:web-push@3.6.7';
   function due_messages(E, goals, prefs, lastSent, local) {
     prefs = withDefaults(prefs);
     lastSent = Object.assign({}, lastSent || {});
-    var messages = [], badge = 0;
+    var messages = [];
     var summaries = goals.map(function (g) { return { goal: g, s: E.summary(g, local.key) }; });
-    summaries.forEach(function (x) { if (x.s.status === 'active' && !x.s.isRest) badge += x.s.todayLeft; });
+    var badge = summaries.filter(function (x) { return owes(x.s); }).length;
 
     function run(kind, time, build, onDay) {
       if (onDay === false || !due(time, local, lastSent[kind])) return;
@@ -516,8 +520,8 @@ import webpush from 'npm:web-push@3.6.7';
     });
     // Forget reminders that have passed.
     Object.keys(lastSent).forEach(function (k) { if (k.indexOf('r:') === 0 && lastSent[k] < local.key) delete lastSent[k]; });
-    messages.forEach(function (m) { m.badge = prefs.badge ? Math.round(badge) : 0; m.tag = 'deadline-' + m.kind + '-' + m.goalId; });
-    return { messages: messages, lastSent: lastSent, badge: prefs.badge ? Math.round(badge) : 0 };
+    messages.forEach(function (m) { m.badge = prefs.badge ? badge : 0; m.tag = 'deadline-' + m.kind + '-' + m.goalId; });
+    return { messages: messages, lastSent: lastSent, badge: prefs.badge ? badge : 0 };
   }
 
   // "Alex just logged 450 push-ups." for teammates.
@@ -542,7 +546,7 @@ import webpush from 'npm:web-push@3.6.7';
   var api = {
     DEFAULTS: DEFAULTS, withDefaults: withDefaults, localNow: localNow, due: due,
     morning: morning, evening: evening, weekly: weekly, checkpointLines: checkpointLines,
-    messages: due_messages, teamPing: teamPing, goalFromRows: goalFromRows
+    messages: due_messages, badgeCount: badgeCount, teamPing: teamPing, goalFromRows: goalFromRows
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineNotify = api;

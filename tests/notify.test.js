@@ -67,12 +67,13 @@ test('nothing for deadlines that have not started or are long over', () => {
   assert.deepStrictEqual(kinds(N.messages(E, [goal({ end: '2027-01-02' })], {}, {}, at('2027-03-04T13:05:00Z'))), []);
 });
 
-test('badge is what is left today across deadlines', () => {
-  const a = goal(), b = goal({ id: 'g2', target: 3650, cadences: [] });
-  const out = N.messages(E, [a, b], {}, {}, at('2027-01-04T13:05:00Z'));
-  const left = Math.round(E.summary(a, '2027-01-04').todayLeft + E.summary(b, '2027-01-04').todayLeft);
-  assert.strictEqual(out.badge, left);
-  assert.ok(out.messages.every((m) => m.badge === left));
+test('badge counts the goals that still need something today, whatever their units', () => {
+  const a = goal(), b = goal({ id: 'g2', name: 'Books', unit: 'pages', target: 3650, cadences: [] });
+  const done = goal({ id: 'g3', logs: { '2027-01-04': 5000 } }), notYet = goal({ id: 'g4', start: '2027-02-01' });
+  const out = N.messages(E, [a, b, done, notYet], {}, {}, at('2027-01-04T13:05:00Z'));
+  assert.strictEqual(out.badge, 2);
+  assert.ok(out.messages.every((m) => m.badge === 2));
+  assert.strictEqual(N.badgeCount(E, [a, b, done, notYet], '2027-01-04'), 2);
   assert.strictEqual(N.messages(E, [a], { badge: false }, {}, at('2027-01-04T13:05:00Z')).badge, 0);
 });
 

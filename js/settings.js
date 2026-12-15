@@ -96,7 +96,7 @@
         '<div class="pref-row"><select data-change="pref-day" aria-label="Day"' + (p.weekly ? '' : ' disabled') + '>' + days + '</select>' + timeBox('weekly', p.weekly || lastTimes.weekly) + '</div>') +
       toggle('checkpoints', p.checkpoints, 'Sub-deadline heads-up', '"2 days left in Q1, 1,200 to go."') +
       toggle('team', p.team, 'Team activity', 'When someone on a shared goal logs.') +
-      toggle('badge', p.badge, 'Number on the app icon', 'What\'s left today.') +
+      toggle('badge', p.badge, 'Number on the app icon', 'How many goals still need something today.') +
       (example ? '<p class="example"><span class="muted small">This morning\'s would read</span><br>' + F.esc(example.body) + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Phone calendar</h2><p class="muted small">Adds repeating reminders at your morning and evening times to your phone\'s calendar, through the deadline date. They ring even without an account.</p>' +
       '<div class="btns"><button class="ghost" data-act="ics"' + (p.morning || p.evening ? '' : ' disabled') + '>Add to calendar</button></div></section>';

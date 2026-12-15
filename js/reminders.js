@@ -136,15 +136,10 @@
     else new Notification(m.title, options);
   }
 
-  // ---------- app icon badge: what's left today ----------
+  // ---------- app icon badge: how many goals still need something today ----------
   function updateBadge() {
     if (!navigator.setAppBadge || framed) return;
-    var left = 0, todayKey = E.localTodayKey();
-    if (prefs().badge) myGoals().forEach(function (g) {
-      var s = E.summary(g, todayKey);
-      if (s.status === 'active' && !s.isRest) left += s.todayLeft;
-    });
-    left = Math.round(left);
+    var left = prefs().badge ? N.badgeCount(E, myGoals(), E.localTodayKey()) : 0;
     (left > 0 ? navigator.setAppBadge(left) : navigator.clearAppBadge()).catch(function () { /* not allowed */ });
   }
 

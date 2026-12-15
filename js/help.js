@@ -77,7 +77,7 @@
           'Set the times. The weekly recap also lets you pick the day.'
         ],
         notes: ['The evening nudge only comes if today isn\'t covered yet, and nothing comes on days off.',
-          'Number on the app icon shows what\'s left today.',
+          'The number on the app icon is how many goals still need something today.',
           'Add to calendar puts your morning and evening times in your phone\'s calendar too, which works even without an account.'] },
       { id: 'once', title: 'Add a one-time reminder', summary: 'Any date and time, with a note.',
         steps: [
