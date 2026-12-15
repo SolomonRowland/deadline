@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deadline</title>
 <meta name="description" content="Set a big goal and a deadline. Deadline keeps your daily, weekly and monthly targets honest as life happens.">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#060608">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,9 +13,39 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+<div class="fx" aria-hidden="true">
+<svg class="smoke" viewBox="0 0 600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<filter id="smk" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 0.82  0 0 0 0 0.84  0 0 0 0 0.9  0 0 0 1.6 -0.78"/></filter>
+<radialGradient id="mg1" cx="0.15" cy="0.22" r="0.42"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+<radialGradient id="mg2" cx="0.9" cy="0.72" r="0.48"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+<mask id="m1"><rect width="600" height="1000" fill="url(#mg1)"/></mask>
+<mask id="m2"><rect width="600" height="1000" fill="url(#mg2)"/></mask>
+</defs>
+<rect class="puff p1" width="600" height="1000" filter="url(#smk)" mask="url(#m1)"/>
+<rect class="puff p2" width="600" height="1000" filter="url(#smk)" mask="url(#m2)"/>
+</svg>
+<svg class="lasers" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
+<defs><filter id="glw" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+<g class="ribbon r1">
+<path class="glow" d="M430 70 C 300 90, 250 150, 210 210 S 120 300, -30 300"/>
+<path d="M430 70 C 300 90, 250 150, 210 210 S 120 300, -30 300"/>
+<path class="thin" d="M430 82 C 310 98, 262 160, 222 214 S 130 312, -30 318"/>
+</g>
+<g class="ribbon r2">
+<path class="glow" d="M-30 690 C 80 700, 150 640, 220 655 C 290 670, 300 760, 430 770"/>
+<path d="M-30 690 C 80 700, 150 640, 220 655 C 290 670, 300 760, 430 770"/>
+<path class="thin" d="M-30 706 C 90 712, 150 664, 214 672 C 280 682, 296 744, 430 748"/>
+</g>
+<path class="horizon" d="M0 520 H400"/>
+</svg>
+</div>
+<div id="rail" aria-hidden="true"><i></i></div>
 <div id="app"></div>
 <noscript>Deadline needs JavaScript turned on.</noscript>
 <script src="js/engine.js"></script>

@@ -55,15 +55,17 @@
   // ---------- render ----------
   function render() {
     var g = current();
-    if (!g || ui.tab === 'edit') { $app.innerHTML = renderEditor(ui.editing || (ui.editing = g ? clone(g) : newGoal()), !g); bindEditor(); return; }
+    var rail = document.getElementById('rail');
+    if (!g || ui.tab === 'edit') { if (rail) rail.hidden = true; $app.innerHTML = renderEditor(ui.editing || (ui.editing = g ? clone(g) : newGoal()), !g); bindEditor(); return; }
     var today = E.localTodayKey();
     var s = E.summary(g, today);
+    if (rail) { rail.hidden = s.status === 'before'; rail.firstChild.style.setProperty('--p', s.percent.toFixed(2) + '%'); }
     var body = ui.tab === 'calendar' ? renderCalendar(g, s) : ui.tab === 'plan' ? renderPlan(g, s) : ui.tab === 'more' ? renderMore(g, s) : renderToday(g, s);
     $app.innerHTML =
       '<header class="top"><button class="goal-switch" data-act="tab" data-tab="more" aria-label="Goals and settings">' +
       '<span class="goal-name">' + esc(g.name || 'My deadline') + '</span><span class="goal-sub">' + fmt(+g.target) + ' ' + esc(unit(g)) + ' by ' + esc(shortDate(g.end)) + ', ' + E.parts(E.keyToDay(g.end)).y + '</span></button></header>' +
       '<main class="view">' + body + '</main>' + renderNav() +
-      (ui.sheet ? renderSheet(g, s) : '') + (ui.toast ? '<div class="toast">' + esc(ui.toast.text) + (ui.toast.undo ? ' <button data-act="undo">Undo</button>' : '') + '</div>' : '');
+      (ui.period != null && s.periods[ui.period] ? renderPeriodSheet(g, s, s.periods[ui.period]) : ui.sheet ? renderSheet(g, s) : '') + (ui.toast ? '<div class="toast">' + esc(ui.toast.text) + (ui.toast.undo ? ' <button data-act="undo">Undo</button>' : '') + '</div>' : '');
     var inp = document.getElementById('amount');
     if (inp && ui.focusAmount) { inp.focus(); ui.focusAmount = false; }
   }
@@ -80,7 +82,7 @@
     return '<div class="ring"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="' + r + '" class="ring-bg"/>' +
       '<circle cx="64" cy="64" r="' + r + '" class="ring-fg" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/></svg><div class="ring-in">' + inner + '</div></div>';
   }
-  function bar(pct, cls) { return '<div class="bar ' + (cls || '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></i></div>'; }
+  function bar(pct, cls, extra) { return '<div class="bar ' + (cls || '') + ' ' + (extra || '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></i></div>'; }
 
   function renderToday(g, s) {
     var u = esc(unit(g)), h = '';
@@ -106,14 +108,15 @@
       [10, 25, 50, 100].map(function (n) { return '<button data-act="quick" data-n="' + n + '">+' + n + '</button>'; }).join('') + '</div>' +
       '<div class="row-links"><button class="link" data-act="day" data-key="' + s.todayKey + '">Edit today</button>' +
       (s.offStanding ? '' : '<button class="link" data-act="rest-toggle" data-key="' + s.todayKey + '">' + (s.isRest ? 'Cancel day off' : 'Take today off') + '</button>') + '</div></section>';
-    s.periods.forEach(function (p) { h += renderPeriod(g, s, p); });
+    s.periods.forEach(function (p, i) { h += renderPeriod(g, s, p, i); });
+    h += '<button class="add-sub" data-act="add-sub">+ Add a sub-deadline</button>';
     if (s.projected != null && s.dayNum > 1) {
       h += '<section class="card soft"><p>At your average of <b>' + fmt(s.avgPerActiveDay, 0) + '</b> per active day, you\'d finish with about <b>' + fmt(Math.round(s.projected)) + '</b> ' + u + '.</p></section>';
     }
     return h;
   }
 
-  function renderPeriod(g, s, p) {
+  function renderPeriod(g, s, p, i) {
     var range = p.kind === 'final' ? 'by ' + longDate(p.endKey) : shortDate(p.startKey) + ' – ' + shortDate(p.endKey);
     var line;
     if (p.met) line = '<b class="good-t">Covered.</b> Anything extra counts toward what\'s next.';
@@ -121,7 +124,7 @@
     else line = '<b>' + fmt(p.need) + '</b> to go · ' + plural(p.activeLeft, 'active day') + ' left · <b>' + fmt(p.pace) + '/day</b>';
     var shown = p.kind === 'final' ? s.done : p.doneIn;
     var of = p.kind === 'final' ? p.cum : p.planned;
-    return '<section class="card period"><div class="period-head"><h3>' + esc(p.name) + '</h3><span class="muted">' + esc(range) + '</span></div>' +
+    return '<section class="card period" data-act="period" data-i="' + i + '" role="button" tabindex="0"><div class="period-head"><h3>' + esc(p.name) + '</h3><span class="muted">' + esc(range) + '<span class="chev">›</span></span></div>' +
       '<div class="period-nums"><span class="n">' + fmt(shown) + '</span><span class="muted"> / ' + fmt(Math.round(of)) + (p.kind === 'final' ? '' : ' this period') + '</span></div>' +
       bar(of ? shown / of * 100 : 100, p.met ? 'done' : '') + '<p class="period-line">' + line + '</p></section>';
   }
@@ -226,7 +229,7 @@
       '<label>Counting<input name="unit" value="' + esc(g.unit) + '" placeholder="push-ups"></label></div>' +
       '<div class="two"><label>Start<input name="start" type="date" value="' + esc(g.start) + '" required></label>' +
       '<label>Deadline<input name="end" type="date" value="' + esc(g.end) + '" required></label></div>' +
-      '<fieldset><legend>Sub-deadlines</legend><p class="muted small">Pick any mix. Each one gets its own target, and your daily number works toward the nearest one.</p>' +
+      '<fieldset id="subs"><legend>Sub-deadlines</legend><p class="muted small">Pick any mix. Each one gets its own target, and your daily number works toward the nearest one.</p>' +
       '<label class="check"><input type="checkbox" name="cad" value="days"' + (cad.days ? ' checked' : '') + '> Every <input class="inline" name="cadN" type="number" min="1" value="' + esc(cad.days ? cad.days.n : 5) + '"> days</label>' +
       [['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['quarterly', 'Every quarter'], ['half', 'Halfway (Jun 30 & Dec 31)'], ['yearly', 'Every year (Dec 31)']].map(function (c) {
         return '<label class="check"><input type="checkbox" name="cad" value="' + c[0] + '"' + (cad[c[0]] ? ' checked' : '') + '> ' + c[1] + '</label>';
@@ -279,6 +282,24 @@
   }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
+  // ---------- sub-deadline detail ----------
+  function renderPeriodSheet(g, s, p) {
+    var pl = s.plan, a = E.keyToDay(p.startKey), b = p.endDay, targets = E.dayTargets(pl, s.today);
+    var shown = p.kind === 'final' ? s.done : p.doneIn, of = p.kind === 'final' ? p.cum : p.planned;
+    var rows = '';
+    for (var d = a; d <= b; d++) {
+      var k = E.dayToKey(d), act = E.isActive(pl, d), lg = +(g.logs[k] || 0), t = targets[d] || 0;
+      var past = d <= s.today, val = past ? fmt(lg) + (act ? '<span class="muted">/' + fmt(t) + '</span>' : '') : act ? '<span class="muted">' + fmt(t) + '</span>' : '';
+      rows += '<li class="' + (act ? '' : 'off') + (d === s.today ? ' now' : '') + '"><span>' + esc(dayLabel(k, s.todayKey)) + '</span>' +
+        (act ? (past ? bar(t ? lg / t * 100 : 100, lg >= t ? 'done' : '') : '<span class="muted small">planned</span>') : '<span class="small">Day off</span>') + '<span class="v">' + val + '</span></li>';
+    }
+    return '<div class="sheet-bg" data-act="close"></div><div class="sheet" role="dialog" aria-label="' + esc(p.name) + '">' +
+      '<div class="period-head"><h2>' + esc(p.name) + '</h2><span class="muted small">' + esc(shortDate(p.startKey)) + ' – ' + esc(shortDate(p.endKey)) + '</span></div>' +
+      '<div class="period-nums"><span class="n">' + fmt(shown) + '</span><span class="muted"> / ' + fmt(Math.round(of)) + ' ' + esc(unit(g)) + '</span></div>' + bar(of ? shown / of * 100 : 100, p.met ? 'done' : '', 'thick') +
+      '<div class="pd-stats"><div><b>' + fmt(p.need) + '</b><span>still to go</span></div><div><b>' + fmt(p.activeLeft) + '</b><span>active days left</span></div><div><b>' + (p.met ? '✓' : fmt(p.pace)) + '</b><span>' + (p.met ? 'covered' : 'per day') + '</span></div></div>' +
+      '<ul class="pd-days">' + rows + '</ul><div class="btns"><button class="link" data-act="close">Close</button></div></div>';
+  }
+
   // ---------- day sheet ----------
   function renderSheet(g, s) {
     var key = ui.sheet, d = E.keyToDay(key), p = s.plan;
@@ -316,11 +337,13 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b || b.tagName === 'FORM' || b.tagName === 'INPUT') return;
     var a = b.getAttribute('data-act'), g = current();
-    if (a === 'tab') { ui.tab = b.getAttribute('data-tab'); ui.sheet = null; if (ui.tab !== 'calendar') ui.calMonth = null; render(); window.scrollTo(0, 0); }
+    if (a === 'tab') { ui.tab = b.getAttribute('data-tab'); ui.sheet = null; ui.period = null; if (ui.tab !== 'calendar') ui.calMonth = null; render(); window.scrollTo(0, 0); }
     else if (a === 'quick') addToday(+b.getAttribute('data-n'));
     else if (a === 'undo') { if (ui.toast && ui.toast.undo) ui.toast.undo(); ui.toast = null; render(); }
     else if (a === 'day') { ui.sheet = b.getAttribute('data-key'); render(); }
-    else if (a === 'close') { ui.sheet = null; render(); }
+    else if (a === 'close') { ui.sheet = null; ui.period = null; render(); }
+    else if (a === 'period') { ui.period = +b.getAttribute('data-i'); render(); }
+    else if (a === 'add-sub') { ui.editing = clone(g); ui.tab = 'edit'; render(); var fs = document.getElementById('subs'); if (fs) fs.scrollIntoView({ block: 'start' }); }
     else if (a === 'rest-toggle') { var k = b.getAttribute('data-key'); setRest(g, k, !g.restDays[k]); save(); render(); }
     else if (a === 'cal') { var m = ui.calMonth[1] + +b.getAttribute('data-d'), y = ui.calMonth[0]; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } ui.calMonth = [y, m]; render(); }
     else if (a === 'pick') { state.currentId = b.getAttribute('data-id'); save(); ui.tab = 'today'; render(); }
@@ -443,7 +466,7 @@
   // ---------- boot ----------
   // Re-render when the day rolls over or the app comes back to the foreground.
   var lastKey = E.localTodayKey();
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !ui.sheet && ui.tab !== 'edit') { render(); scheduleNotifications(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !ui.sheet && ui.period == null && ui.tab !== 'edit') { render(); scheduleNotifications(); } });
   setInterval(function () { var k = E.localTodayKey(); if (k !== lastKey) { lastKey = k; if (ui.tab !== 'edit' && !ui.sheet) render(); scheduleNotifications(); } }, 60000);
   if (navigator.storage && navigator.storage.persist && !framed) navigator.storage.persist().catch(function () {});
   if ('serviceWorker' in navigator && location.protocol !== 'file:' && !framed) navigator.serviceWorker.register('sw.js').catch(function () {});

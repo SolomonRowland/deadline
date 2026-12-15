@@ -1,8 +1,9 @@
 :root {
-  --bg: #0E0F12; --card: #17191E; --card2: #1E2128; --line: #2A2D35;
-  --text: #F3F4F6; --muted: #9096A3; --accent: #FF5B2E; --accent2: #FF8A3D;
-  --good: #3DD68C; --warn: #F5B342; --bad: #FF5468; --rest: #4A4F5C;
-  --r: 18px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --bg: #060608; --card: rgba(14, 14, 18, .74); --card2: rgba(255, 255, 255, .045); --line: rgba(255, 255, 255, .09);
+  --text: #F4F4F6; --muted: #8C8F99; --accent: #FF2A3A; --accent2: #FF4D5A; --laser: #FF2A3A;
+  --good: #3DE0A0; --warn: #F5B342; --bad: #FF5468; --rest: #3A3D46;
+  --r: 6px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --head: "Chakra Petch", -apple-system, "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -139,3 +140,83 @@ fieldset p { margin: 0; }
 .dowbox input:checked + span { background: var(--rest); color: #fff; text-decoration: line-through; }
 .err { color: var(--bad); min-height: 1em; margin: 0; }
 @media (max-width: 380px) { .custom { grid-template-columns: 1fr 1fr; } .custom input[name=clabel] { grid-column: 1 / 2; } .big { font-size: 54px; } }
+
+/* ---------- Laser theme ---------- */
+html, body { background: var(--bg); }
+#app { position: relative; z-index: 1; }
+h1, h2, h3, .big, .ring-big, .kicker, .period-nums .n, .cp-n, .goal-name, .tabs button { font-family: var(--head); }
+h2, h3 { text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+h2 { font-size: 16px; } h3 { font-size: 14px; }
+.kicker { color: var(--laser); letter-spacing: .18em; text-shadow: 0 0 10px rgba(255, 42, 58, .6); }
+.big { font-weight: 700; letter-spacing: -.01em; text-shadow: 0 0 24px rgba(255, 255, 255, .08); }
+
+.fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.fx svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.smoke { opacity: .28; }
+.puff { transform-box: fill-box; transform-origin: center; }
+.p1 { animation: drift1 70s ease-in-out infinite alternate; }
+.p2 { animation: drift2 90s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(5%, 3%) scale(1.12); } }
+@keyframes drift2 { to { transform: translate(-6%, -4%) scale(1.1); } }
+.lasers path { fill: none; stroke: var(--laser); stroke-width: 1.6; stroke-linecap: round; }
+.lasers .thin { stroke-width: .7; opacity: .55; }
+.lasers .glow { stroke-width: 7; opacity: .55; filter: url(#glw); }
+.ribbon { opacity: .5; }
+.ribbon path { stroke-dasharray: 900; stroke-dashoffset: 900; animation: trace 4s cubic-bezier(.6, 0, .2, 1) forwards, hum 6s ease-in-out 4s infinite alternate; }
+.r2 path { animation-delay: .8s, 4.8s; }
+@keyframes trace { to { stroke-dashoffset: 0; } }
+@keyframes hum { to { opacity: .55; } }
+.lasers .horizon { stroke-width: .6; opacity: .16; }
+
+#rail { position: fixed; z-index: 4; left: max(4px, calc(50% - 290px)); top: calc(var(--safe-t) + 78px); bottom: calc(72px + var(--safe-b)); width: 2px; background: rgba(255, 42, 58, .12); pointer-events: none; }
+#rail i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--p, 0%); background: var(--laser); box-shadow: 0 0 6px var(--laser), 0 0 16px rgba(255, 42, 58, .7); transition: height .8s; }
+#rail i::after { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff, 0 0 16px var(--laser), 0 0 28px var(--laser); }
+#rail[hidden] { display: none; }
+
+.top { background: rgba(6, 6, 8, .72); border-bottom: 1px solid rgba(255, 42, 58, .25); box-shadow: 0 1px 12px rgba(255, 42, 58, .12); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.card.soft { background: rgba(14, 14, 18, .4); }
+.tabs { background: rgba(6, 6, 8, .82); border-top: 1px solid rgba(255, 42, 58, .25); }
+.tabs .on { color: var(--laser); text-shadow: 0 0 10px rgba(255, 42, 58, .7); }
+.primary { background: var(--laser); box-shadow: 0 0 0 1px rgba(255, 255, 255, .08) inset, 0 0 18px rgba(255, 42, 58, .45); border-radius: var(--r); letter-spacing: .04em; }
+.ghost, .chips button, input, select, .cal-head button, .dowbox span, .day { border-radius: var(--r); }
+.chips button { color: var(--text); border: 1px solid var(--line); }
+.chips button:active { border-color: var(--laser); box-shadow: 0 0 12px rgba(255, 42, 58, .5); }
+.link { color: var(--accent2); }
+input:focus, select:focus { border-color: var(--laser); box-shadow: 0 0 0 1px var(--laser), 0 0 14px rgba(255, 42, 58, .35); }
+
+/* laser progress lines */
+.bar { height: 2px; background: rgba(255, 42, 58, .13); overflow: visible; border-radius: 0; position: relative; margin: 12px 0 4px; }
+.bar.thick { height: 3px; }
+.bar i { position: relative; background: var(--laser); border-radius: 0; box-shadow: 0 0 5px var(--laser), 0 0 14px rgba(255, 42, 58, .65); }
+.bar i::after { content: ""; position: absolute; right: -4px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff, 0 0 14px var(--laser), 0 0 26px var(--laser); }
+.bar.done i { background: var(--laser); }
+.bar.done i::after { background: var(--good); box-shadow: 0 0 6px var(--good), 0 0 16px var(--good); }
+.bar .tick { position: absolute; top: -4px; width: 1px; height: 10px; background: rgba(255, 255, 255, .35); }
+
+.ring svg { overflow: visible; }
+.ring .ring-bg { stroke: rgba(255, 42, 58, .12); stroke-width: 4; }
+.ring .ring-fg { stroke: var(--laser); stroke-width: 4; filter: drop-shadow(0 0 4px var(--laser)) drop-shadow(0 0 10px rgba(255, 42, 58, .8)); }
+.ring-big { font-weight: 700; }
+
+.period { cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+.period:active, .period:hover { border-color: rgba(255, 42, 58, .45); box-shadow: 0 0 18px rgba(255, 42, 58, .15); }
+.period-head .chev { color: var(--muted); margin-left: 4px; }
+.add-sub { width: 100%; background: transparent; border: 1px dashed rgba(255, 42, 58, .45); color: var(--accent2); padding: 14px; border-radius: var(--r); font-weight: 600; letter-spacing: .04em; }
+
+.sheet { background: #0c0c10; border-top: 1px solid rgba(255, 42, 58, .4); box-shadow: 0 -8px 30px rgba(255, 42, 58, .12); max-height: 86vh; overflow-y: auto; border-radius: 10px 10px 0 0; }
+.pd-days { list-style: none; padding: 0; margin: 12px 0 0; }
+.pd-days li { display: grid; grid-template-columns: 6.5em 1fr 4.5em; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.pd-days .bar { margin: 0; }
+.pd-days .v { text-align: right; font-variant-numeric: tabular-nums; }
+.pd-days .off { color: var(--muted); }
+.pd-days .now { color: var(--laser); }
+.pd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.pd-stats div { background: var(--card2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
+.pd-stats b { display: block; font: 700 20px var(--head); }
+.pd-stats span { color: var(--muted); font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .p1, .p2, .ribbon path { animation: none; stroke-dashoffset: 0; }
+  .bar i, #rail i, .ring-fg { transition: none; }
+}

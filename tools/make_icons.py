@@ -3,7 +3,7 @@ from PIL import Image, ImageDraw, ImageFont
 import os, sys
 out = sys.argv[1]
 S = 1024
-img = Image.new('RGB', (S, S), (14, 15, 18))
+img = Image.new('RGB', (S, S), (6, 6, 8))
 d = ImageDraw.Draw(img)
 # subtle radial glow
 for r in range(520, 0, -8):
@@ -12,13 +12,13 @@ for r in range(520, 0, -8):
 pad, w = 210, 74
 box = [pad, pad, S - pad, S - pad]
 d.arc(box, 0, 360, fill=(40, 42, 48), width=w)
-d.arc(box, -90, 215, fill=(255, 91, 46), width=w)
+d.arc(box, -90, 215, fill=(255, 42, 58), width=w)
 # rounded caps
 import math
 cx = cy = S / 2; R = (S - 2 * pad) / 2 - w / 2
 for ang in (-90, 215):
     x = cx + R * math.cos(math.radians(ang)); y = cy + R * math.sin(math.radians(ang))
-    d.ellipse([x - w/2, y - w/2, x + w/2, y + w/2], fill=(255, 91, 46))
+    d.ellipse([x - w/2, y - w/2, x + w/2, y + w/2], fill=(255, 42, 58))
 # "D"
 font = None
 for f in ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']:
