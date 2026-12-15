@@ -393,6 +393,53 @@
     if (today !== lastDay) { lastDay = today; ui.calMonth = null; refresh(); }
   }, 60000);
 
+  // ---------- pull down to update ----------
+  // Pull down from the top of any screen: loads the newest version of the app and the latest from the account.
+  var RESUME = 'deadline.resume', PULL_AT = 70;
+  try {
+    var resume = JSON.parse(sessionStorage.getItem(RESUME) || 'null');
+    sessionStorage.removeItem(RESUME);
+    if (resume && resume.tab && resume.tab !== 'edit') { ui.tab = resume.tab; ui.goalPage = !!resume.goalPage; ui.page = resume.page || null; }
+  } catch (e) { /* start fresh */ }
+  (function () {
+    var $pull = document.getElementById('pull');
+    if (!$pull || R.framed) return;
+    $pull.querySelector('.pull-mark').innerHTML = V.logoMark();
+    var $text = $pull.querySelector('.pull-text');
+    var startY = null, dist = 0, busy = false;
+    function show(d, label) {
+      $pull.style.setProperty('--d', d + 'px'); $pull.style.setProperty('--grow', .6 + .4 * Math.min(1, d / PULL_AT));
+      $pull.classList.toggle('on', d > 4); $text.textContent = label;
+    }
+    function blocked(e) {
+      return busy || window.scrollY > 0 || ui.sheet || document.querySelector('#moment.on') ||
+        (e.target.closest && e.target.closest('input, textarea, select, .chart, .sheet'));
+    }
+    document.addEventListener('touchstart', function (e) {
+      startY = e.touches.length === 1 && !blocked(e) ? e.touches[0].clientY : null; dist = 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (startY == null) return;
+      if (window.scrollY > 0) { startY = null; show(0, ''); return; }
+      dist = Math.max(0, (e.touches[0].clientY - startY) * 0.5);
+      show(Math.min(dist, PULL_AT + 20), dist >= PULL_AT ? 'Release to update' : 'Pull to update');
+    }, { passive: true });
+    function end() {
+      if (startY == null) return;
+      startY = null;
+      if (dist < PULL_AT) { show(0, ''); return; }
+      busy = true; $pull.classList.add('busy'); show(PULL_AT, 'Updating…');
+      var check = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistration().then(function (reg) { return reg && reg.update(); }) : Promise.resolve();
+      var wait = new Promise(function (done) { setTimeout(done, 4000); });
+      Promise.race([Promise.all([check, new Promise(function (done) { setTimeout(done, 600); })]), wait]).catch(function () {}).then(function () {
+        try { sessionStorage.setItem(RESUME, JSON.stringify({ tab: ui.tab, goalPage: ui.goalPage, page: ui.page })); } catch (e) { /* ignore */ }
+        location.reload();
+      });
+    }
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', function () { startY = null; show(0, ''); }, { passive: true });
+  })();
+
   if (navigator.storage && navigator.storage.persist && !R.framed) navigator.storage.persist().catch(function () { /* optional */ });
   if ('serviceWorker' in navigator && location.protocol !== 'file:' && !R.framed) navigator.serviceWorker.register('sw.js').catch(function () { /* offline use is optional */ });
 

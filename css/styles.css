@@ -420,3 +420,16 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .primary.big { width: 100%; min-height: 52px; font-size: 17px; font-weight: 700; border-radius: 10px; }
 .center-link { align-self: center; padding: 8px; }
 .center-link.quiet { color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+/* 15. Pull down to update */
+#pull { position: fixed; z-index: 40; top: calc(var(--safe-t) + 6px); left: 50%; display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px 6px 6px; border-radius: 99px; background: var(--sheet); border: 1px solid var(--laser-edge); box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  transform: translate(-50%, calc(var(--d, 0px) - 60px)); opacity: 0; pointer-events: none; transition: opacity .15s; }
+#pull.on { opacity: 1; }
+#pull .pull-mark { display: grid; color: var(--laser); }
+#pull .pull-mark .icon.mark { width: 30px; height: 30px; transform: scale(var(--grow, .6)); }
+#pull.busy .pull-mark .icon.mark { animation: pull-pulse .9s ease-in-out infinite; }
+#pull .pull-text { font: 600 13px var(--head); color: var(--text); white-space: nowrap; }
+@keyframes pull-pulse { 50% { opacity: .45; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { #pull.busy .pull-mark .icon.mark { animation: none; } }
+.field-hint { margin: -4px 0 4px; }

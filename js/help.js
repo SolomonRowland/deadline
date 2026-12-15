@@ -9,7 +9,7 @@
       { id: 'start', title: 'Set up a goal', summary: 'Name it, set the total and pick the dates.',
         steps: [
           'Open the Goals tab and tap Add Goal at the top right.',
-          'Give it a name, the total you want to reach and what you\'re counting, such as push-ups, pages or miles.',
+          'Give it a name, the total you want to reach and the unit you\'re counting, such as push-ups, pages or miles.',
           'Pick the start date and the deadline date.',
           'Tick any sub-deadlines you want, such as every week or every month.',
           'Tap Start at the bottom. The Today tab now shows your number for today.'

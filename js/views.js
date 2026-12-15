@@ -416,7 +416,8 @@
       '<form id="ed" class="card form" data-form="editor">' +
       '<label>Name<input name="name" value="' + esc(goal.name) + '" maxlength="120" required></label>' +
       '<div class="two"><label>Total<input name="target" type="number" inputmode="decimal" min="0" step="any" value="' + esc(goal.target) + '" required></label>' +
-      '<label>Counting<input name="unit" value="' + esc(goal.unit) + '" maxlength="40"></label></div>' +
+      '<label>Unit<input name="unit" value="' + esc(goal.unit) + '" maxlength="40"></label></div>' +
+      '<p class="muted small field-hint">The unit is what you\'re counting, such as push-ups, pages, miles or dollars. It shows next to every number.</p>' +
       '<div class="two"><label>Start<input name="start" type="date" value="' + esc(goal.start) + '" required></label>' +
       '<label>Deadline<input name="end" type="date" value="' + esc(goal.end) + '" required></label></div>' +
 
