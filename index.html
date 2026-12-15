@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Deadline">
-<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('deadline.theme') || 'black'); } catch (e) {}</script>
+<script>try { var t = localStorage.getItem('deadline.theme') || 'black'; if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'black' : 'light'; document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">

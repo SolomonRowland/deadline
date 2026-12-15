@@ -285,6 +285,13 @@
     'push-off': function () { D.cloud.disablePush().then(function () { R.schedule(); toast('Notifications are off on this phone'); render(); }); },
     'quick-reset': function (b, goal) { delete goal.quick; S.save(); ACTIONS.back(); toast('Quick-add buttons reset'); },
     'moment-close': closeMoment,
+    'recap-close': function (b) {
+      var seen = {};
+      try { seen = JSON.parse(localStorage.getItem('deadline.recapSeen') || '{}'); } catch (e) { /* start over */ }
+      seen[b.getAttribute('data-id')] = E.localTodayKey();
+      try { localStorage.setItem('deadline.recapSeen', JSON.stringify(seen)); } catch (e) { /* this visit only */ }
+      render();
+    },
     'export': function () { R.saveBackup(); }
   };
   document.addEventListener('click', function (e) {

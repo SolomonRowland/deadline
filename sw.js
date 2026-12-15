@@ -1,5 +1,5 @@
 // Deadline offline cache. Bump VERSION whenever a file changes so phones pick up the update.
-var VERSION = 'deadline-v23';
+var VERSION = 'deadline-v25';
 var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/notify.js', './js/store.js', './js/views.js', './js/help.js', './js/reminders.js', './js/settings.js', './js/cloud.js', './js/app.js', './js/config.js', './vendor/supabase.js', './manifest.webmanifest', './img/smoke.webp', './fonts/chakra-petch-500.woff2', './fonts/chakra-petch-600.woff2', './fonts/chakra-petch-700.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {

@@ -68,17 +68,25 @@
   var THEMES = [
     { id: 'black', name: 'Black', note: 'Black with red lasers. The original.', color: '#060608' },
     { id: 'dim', name: 'Graphite', note: 'A softer dark grey.', color: '#22242B' },
-    { id: 'light', name: 'White', note: 'White with black smoke and red lines.', color: '#FFFFFF' }
+    { id: 'light', name: 'White', note: 'White with black smoke and red lines.', color: '#FFFFFF' },
+    { id: 'auto', name: 'Automatic', note: 'Follows your phone: White by day, Black at night.' }
   ];
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  // The look actually showing: Automatic picks Black or White from the phone's Light or Dark setting.
+  function shownTheme() { var id = theme(); return id === 'auto' ? (darkQuery && !darkQuery.matches ? 'light' : 'black') : id; }
   function theme() {
     var saved = null;
     try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* default */ }
     return THEMES.some(function (t) { return t.id === saved; }) ? saved : 'black';
   }
   function applyTheme() {
-    var id = theme(), meta = document.querySelector('meta[name=theme-color]');
+    var id = shownTheme(), meta = document.querySelector('meta[name=theme-color]');
     document.documentElement.setAttribute('data-theme', id);
     if (meta) meta.setAttribute('content', THEMES.filter(function (t) { return t.id === id; })[0].color);
+  }
+  if (darkQuery) {
+    var follow = function () { if (theme() === 'auto') applyTheme(); };
+    if (darkQuery.addEventListener) darkQuery.addEventListener('change', follow); else if (darkQuery.addListener) darkQuery.addListener(follow);
   }
   function setTheme(id) {
     try { localStorage.setItem(THEME_KEY, id); } catch (e) { /* this visit only */ }

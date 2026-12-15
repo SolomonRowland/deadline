@@ -282,7 +282,7 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
 .set-value { font: 700 16px var(--head); color: var(--muted); }
 .set-row.cur .set-text b, .set-row.cur .set-value { color: var(--laser-text); }
 
-.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .theme-tile { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; text-align: left; }
 .theme-tile.on { border-color: var(--laser); box-shadow: 0 0 0 1px var(--laser), 0 0 16px var(--glow-soft); }
 .theme-tile b { font: 600 15px var(--head); }
@@ -292,6 +292,7 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
 .swatch i::after { content: ""; position: absolute; right: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 .swatch em { position: absolute; left: 10px; top: 12px; width: 34px; height: 6px; border-radius: 2px; background: #F4F4F6; }
 .sw-black { background: #060608; } .sw-dim { background: #2E3139; }
+.sw-auto { background: linear-gradient(135deg, #FFFFFF 50%, #060608 50%); } .sw-auto em { background: #0B0B0D; } .sw-auto i::after { background: #0B0B0D; }
 .sw-light { background: #FFFFFF; } .sw-light i { background: #E3111F; box-shadow: none; } .sw-light i::after, .sw-light em { background: #0B0B0D; }
 
 .guide ol { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: step; }
@@ -440,3 +441,12 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
   .custom { grid-template-columns: minmax(0, 1fr); }
   .custom .link { justify-self: start; }
 }
+
+/* 17. Goals tab sections */
+.group .group-count { color: var(--muted); font-weight: 600; margin-left: 4px; }
+.goal-card.done .goal-pct { color: var(--good); }
+.recap { border-color: var(--laser-edge); }
+.recap .card-head { align-items: flex-start; }
+.recap-x { background: none; border: 0; color: var(--muted); padding: 10px; margin: -10px -10px -6px 0; min-height: 0; }
+.recap-x .icon { width: 20px; height: 20px; }
+.recap p { margin: 4px 0; }
