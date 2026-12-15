@@ -67,7 +67,7 @@
       '</button></header>';
   }
   function nav(tab) {
-    var tabs = [['today', 'Today', logoMark()], ['calendar', 'Calendar', icon('calendar')], ['goals', 'Goals', icon('target')]];
+    var tabs = [['today', 'Today', logoMark()], ['calendar', 'Calendar', icon('calendar')], ['goals', 'Goals', icon('flag')]];
     return '<nav class="tabs">' + tabs.map(function (t) {
       return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-tab="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></button>';
     }).join('') + '</nav>';
