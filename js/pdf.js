@@ -159,7 +159,7 @@
   }
   function chartAt(doc, r, x, y, w, h) {
     card(doc, x, y, w, h);
-    label(doc, 'Progress over time', x + 14, y + 19);
+    label(doc, 'Progress over time, by ' + (r.days.length <= 14 ? 'day' : r.days.length <= 62 ? 'week' : r.days.length <= 730 ? 'month' : r.days.length <= 1830 ? 'quarter' : 'year'), x + 14, y + 19);
     var days = r.days, px = x + 16, pw = w - 32 - 58, py = y + 28, ph = h - 28 - 20;
     var high = Math.max(r.target, r.done, 1), step = Math.max(1, Math.ceil(days.length / 240)), you = [], pace = [];
     days.forEach(function (d, i) {
@@ -176,8 +176,28 @@
     stroke(doc, [[x + w - 32 - k1, y + 16.5], [x + w - 18 - k1, y + 16.5]], RED, 1.8);
     var k2 = text(doc, 'Steady pace', x + w - 42 - k1, y + 19, { size: 7, color: SOFT, align: 'right' }).width;
     stroke(doc, [[x + w - 60 - k1 - k2, y + 16.5], [x + w - 46 - k1 - k2, y + 16.5]], SOFT, 0.8, [2.5, 2.5]);
-    text(doc, shortDate(r.startKey), px, y + h - 7, { size: 6.5, color: SOFT });
-    text(doc, shortDate(r.lastKey), px + pw, y + h - 7, { size: 6.5, color: SOFT, align: 'right' });
+    // Along the bottom: days for a short goal, then weeks, months, quarters or years as the goal gets longer.
+    var n = days.length, by = n <= 14 ? 'day' : n <= 62 ? 'week' : n <= 730 ? 'month' : n <= 1830 ? 'quarter' : 'year';
+    var weekOf = {}, segs = [];
+    r.weeks.forEach(function (wk, i) { weekOf[wk.startKey] = i + 1; });
+    days.forEach(function (d, i) {
+      var p = parts(d.key), id, name;
+      if (by === 'day') { id = d.key; name = String(p.d); }
+      else if (by === 'week') { if (weekOf[d.key]) segs.push({ from: i, name: 'W' + weekOf[d.key] }); return; }
+      else if (by === 'month') { id = p.y + '-' + p.m; name = MON[p.m]; }
+      else if (by === 'quarter') { id = p.y + 'q' + Math.floor(p.m / 3); name = 'Q' + (Math.floor(p.m / 3) + 1) + " '" + String(p.y).slice(2); }
+      else { id = String(p.y); name = id; }
+      if (!segs.length || segs[segs.length - 1].id !== id) segs.push({ from: i, id: id, name: name });
+    });
+    var xAt = function (i) { return px + (n > 1 ? i / (n - 1) : 1) * pw; };
+    doc.setFont(FONT.regular, 'normal'); doc.setFontSize(6.2);
+    segs.forEach(function (sg, i) {
+      var a = xAt(sg.from), b = i + 1 < segs.length ? xAt(segs[i + 1].from) : px + pw;
+      if (i) { doc.setDrawColor(CARD_LINE); doc.setLineWidth(0.5); doc.line(a, py, a, py + ph + 3); }
+      if (by === 'day') { if (segs.length <= 8 || i % 2 === 0) text(doc, sg.name, a, y + h - 7, { size: 6.2, color: SOFT, align: 'center' }); }
+      else if (doc.getTextWidth(sg.name) <= b - a - 3) text(doc, sg.name, (a + b) / 2, y + h - 7, { size: 6.2, color: SOFT, align: 'center' });
+    });
+    if (pace.length > 1) { stroke(doc, pace, SOFT, 0.8, [2.5, 2.5]); stroke(doc, you, RED, 1.8); doc.setFillColor(WHITE); doc.circle(end[0], end[1], 2.6, 'F'); }
   }
   function certifies(r, o) {
     return r.reached ? (o.owner ? 'This certifies that ' + o.owner + ' set this goal, did the work and finished it.' : 'This certifies that this goal was set, worked for and finished.')
