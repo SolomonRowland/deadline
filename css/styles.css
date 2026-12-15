@@ -106,7 +106,11 @@ p { margin: .5em 0; }
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; justify-content: center; padding: 6px 8px calc(6px + var(--safe-b)); background: var(--chrome); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--laser-edge); }
 .tabs button { flex: 1; max-width: 140px; background: none; border: 0; color: var(--muted); font: 600 11.5px var(--head); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; }
 .tabs .on { color: var(--laser); }
-.tabs .on .icon { filter: drop-shadow(0 0 5px var(--glow)); }
+/* The selected tab is red with white details, like the logo: the D, the target's middle ring, the calendar's rings and day. */
+.tabs .on .icon { filter: drop-shadow(0 0 4px var(--glow-soft)); }
+.tabs .on .icon .hi { stroke: var(--text); }
+.icon .hi-fill { fill: currentColor; stroke: none; }
+.tabs .on .icon .hi-fill { fill: var(--text); }
 .mark-tip { fill: var(--tip); }
 .mark-d { fill: var(--text); stroke: var(--text); stroke-width: 3; font-family: var(--head); font-weight: 700; }
 
