@@ -64,7 +64,8 @@ p { margin: .5em 0; }
 :focus-visible { outline: 2px solid var(--laser); outline-offset: 2px; }
 
 /* ---------- 3. Background smoke and lasers ---------- */
-.fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+/* Sized to the tallest the screen gets, so it doesn't stretch when Safari's toolbar hides while scrolling. */
+.fx { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; z-index: 0; pointer-events: none; overflow: hidden; }
 .fx svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .smoke { opacity: var(--smoke); filter: var(--smoke-filter); }
 /* The smoke and lasers are frozen in place: no movement, nothing for the phone to redraw. */
