@@ -118,7 +118,7 @@
         steps: [
           'When you reach your total, or the deadline passes, a "See your completion report" row appears on Today and on the goal\'s page.',
           'The report shows how many days you hit, missed and took off, your longest streak, your best day and each month and week.',
-          'Tap Download certificate for a one-page certificate of completion, or Download full record for every day, week and month.'
+          'Tap Download certificate for a one-page sideways certificate of completion, or Download full record for every day, week and month.'
         ],
         notes: ['On an iPhone the PDF opens in the share sheet. Choose Save to Files or Print from there.', 'The first PDF needs a connection. After that they work offline.'] },
       { id: 'trouble', title: 'Something looks wrong', summary: 'Quick fixes for the common ones.',

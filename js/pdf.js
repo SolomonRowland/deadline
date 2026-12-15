@@ -1,4 +1,4 @@
-// PDFs for a finished goal: the one-page certificate, and the full record (every day, week and month).
+// PDFs for a finished goal: the one-page sideways certificate, and the full record (every day, week and month).
 // Drawn as vectors with jsPDF, in black, white and red with dark grey cards. The PDF library and its
 // fonts are only fetched the first time someone opens a completion report.
 (function () {
@@ -37,8 +37,8 @@
     }
     return loading;
   }
-  function newDoc(fonts, title) {
-    var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter', orientation: 'portrait', compress: true });
+  function newDoc(fonts, title, sideways) {
+    var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter', orientation: sideways ? 'landscape' : 'portrait', compress: true });
     [['regular', 'Regular'], ['semi', 'SemiBold'], ['bold', 'Bold']].forEach(function (f) {
       doc.addFileToVFS('ChakraPetch-' + f[1] + '.ttf', fonts[f[0]]);
       doc.addFont('ChakraPetch-' + f[1] + '.ttf', 'Chakra' + f[1], 'normal');
@@ -122,110 +122,109 @@
   function label(doc, s, x, y, o) { return text(doc, s.toUpperCase(), x, y, Object.assign({ font: 'semi', size: 7, space: 1.4, color: RED }, o || {})); }
 
   // ---------- the certificate ----------
+  // One sideways Letter page: a dark panel with the logo, goal and total on the left, the certificate and its numbers on the right.
   // r: a report from DeadlineReport.build. o: { owner: the person's name or '', issuedKey: 'YYYY-MM-DD' }
-  function drawCertificate(doc, r, o) {
-    var M = 56, CW = W - M * 2, cx = W / 2, reached = r.reached;
-
-    // Frame: a black keyline, a red hairline inside it, and red corner brackets.
-    doc.setDrawColor(INK); doc.setLineWidth(1.4); doc.rect(20, 20, W - 40, H - 40);
-    doc.setDrawColor(RED); doc.setLineWidth(0.6); doc.rect(26, 26, W - 52, H - 52);
-    [[32, 32, 1, 1], [W - 32, 32, -1, 1], [32, H - 32, 1, -1], [W - 32, H - 32, -1, -1]].forEach(function (c) {
-      stroke(doc, [[c[0] + 22 * c[2], c[1]], [c[0], c[1]], [c[0], c[1] + 22 * c[3]]], RED, 2.6);
-    });
-
-    logo(doc, cx, 92, 74, WHITE, false);
-    wordmark(doc, cx, 152, 15, false);
-    label(doc, reached ? 'Official goal achievement' : 'Official goal record', cx, 184, { align: 'center', size: 8, space: 2.6 });
-    text(doc, reached ? 'Certificate of Completion' : 'Final Report', cx, 218, { font: 'bold', size: 30, align: 'center' });
-    rule(doc, cx - 30, 232, cx + 30, RED, 1.6);
-    var who = o.owner ? o.owner + ' ' : '';
-    text(doc, reached ? (o.owner ? 'This certifies that ' + o.owner + ' set this goal, did the work and finished it.' : 'This certifies that this goal was set, worked for and finished.')
-      : (o.owner ? 'This records the goal ' + who + 'set and how far it went.' : 'This records the goal that was set and how far it went.'),
-      cx, 256, { size: 10.5, color: MUTE, align: 'center', max: CW });
-
-    // Goal name on the left, the number on the right.
-    card(doc, M, 274, CW, 106, 10);
-    var split = M + CW - 190;
-    label(doc, 'Goal', M + 22, 300);
-    text(doc, r.name, M + 22, 334, { font: 'bold', size: 27, color: WHITE, max: split - M - 44, min: 13 });
-    text(doc, date(r.startKey) + ' to ' + date(r.endKey) + '  ·  ' + plural(r.totalDays, 'day'), M + 22, 358, { size: 9, color: SOFT, max: split - M - 44 });
-    doc.setDrawColor(CARD_LINE); doc.setLineWidth(0.8); doc.line(split, 292, split, 362);
-    label(doc, 'Completed', M + CW - 22, 300, { align: 'right' });
-    text(doc, num(r.done), M + CW - 22, 336, { font: 'bold', size: 36, color: RED, align: 'right', max: 150, min: 16 });
-    text(doc, r.unit, M + CW - 22, 352, { font: 'semi', size: 10, color: WHITE, align: 'right', max: 150 });
-    text(doc, (r.over > 0 ? num(r.percent, 0) + '% of the ' : 'of the ') + num(r.target) + ' goal', M + CW - 22, 366, { size: 8, color: SOFT, align: 'right', max: 150 });
-
-    text(doc, r.headline, cx, 410, { font: 'bold', size: 18, align: 'center', max: CW });
-    text(doc, reached ? 'Completed ' + date(r.finishedKey) + '  ·  ' + plural(r.daysTaken, 'day') + ' from start to finish'
-      : 'Deadline passed ' + date(r.endKey) + '  ·  ' + num(r.short) + ' ' + r.unit + ' short', cx, 427, { size: 10, color: MUTE, align: 'center', max: CW });
-
-    // Donut: how the days went.
-    var top = 446, dh = 164, dw = 190;
-    card(doc, M, top, dw, dh);
-    label(doc, 'How the days went', M + 16, top + 22);
-    var c = r.counts, all = r.counted || 1, dcx = M + dw / 2, dcy = top + 82, a1 = c.hit / all * 360, a2 = a1 + c.partial / all * 360;
-    if (!r.counted) slice(doc, dcx, dcy, 44, 30, 0, 360, GREY);
-    slice(doc, dcx, dcy, 44, 30, 0, a1, RED); slice(doc, dcx, dcy, 44, 30, a1, a2, WHITE); slice(doc, dcx, dcy, 44, 30, a2, 360, GREY);
-    // Hairline gaps between the slices.
-    if (r.counted && c.hit !== all) [0, a1, a2].forEach(function (a) {
+  var LIGHT = '#C9CCD3';
+  function frame(doc, w, h, a, b) {
+    doc.setDrawColor(INK); doc.setLineWidth(1.3); doc.rect(a, a, w - a * 2, h - a * 2);
+    doc.setDrawColor(RED); doc.setLineWidth(0.6); doc.rect(b, b, w - b * 2, h - b * 2);
+  }
+  function donutAt(doc, r, cx, cy, ro, ri, dark) {
+    var c = r.counts, all = r.counted || 1, a1 = c.hit / all * 360, a2 = a1 + c.partial / all * 360, bg = dark ? CARD : WHITE;
+    slice(doc, cx, cy, ro, ri, 0, a1, RED); slice(doc, cx, cy, ro, ri, a1, a2, dark ? WHITE : INK); slice(doc, cx, cy, ro, ri, a2, 360, dark ? GREY : LIGHT);
+    if (c.hit !== all) [0, a1, a2].forEach(function (a) {
       var rad = (a - 90) * Math.PI / 180;
-      stroke(doc, [[dcx + 29 * Math.cos(rad), dcy + 29 * Math.sin(rad)], [dcx + 45 * Math.cos(rad), dcy + 45 * Math.sin(rad)]], CARD, 1.4);
+      stroke(doc, [[cx + (ri - 1) * Math.cos(rad), cy + (ri - 1) * Math.sin(rad)], [cx + (ro + 1) * Math.cos(rad), cy + (ro + 1) * Math.sin(rad)]], bg, 1.4);
     });
-    text(doc, num(r.hitRate, 0) + '%', dcx, dcy + 5, { font: 'bold', size: 17, color: WHITE, align: 'center' });
-    text(doc, 'days hit', dcx, dcy + 16, { size: 6.5, color: SOFT, align: 'center' });
-    var legend = [[RED, num(c.hit) + ' hit'], [WHITE, num(c.partial) + ' partial'], [GREY, num(c.missed) + ' missed']];
-    doc.setFont(FONT.regular, 'normal'); doc.setFontSize(7.5);
-    var lw = legend.reduce(function (n, l) { return n + 9 + doc.getTextWidth(l[1]); }, 0) + 20, lx = dcx - lw / 2;
-    legend.forEach(function (l) {
-      doc.setFillColor(l[0]); doc.circle(lx + 3, top + dh - 19.5, 2.6, 'F');
-      lx += 9 + text(doc, l[1], lx + 9, top + dh - 17, { size: 7.5, color: SOFT }).width + 10;
-    });
-
-    // Six numbers.
-    var gx = M + dw + 10, gap = 8, tw = (CW - dw - 10 - gap * 2) / 3, th = (dh - gap) / 2;
-    var tiles = [
-      ['Days hit', num(c.hit), 'of ' + plural(r.counted, 'active day')],
-      ['Days missed', num(c.missed), c.partial ? 'plus ' + num(c.partial) + ' partial' : 'nothing logged'],
-      ['Days off', num(c.off), 'planned rest'],
-      ['Longest streak', num(r.longestStreak), r.longestStreak === 1 ? 'day in a row' : 'days in a row'],
-      ['Best day', num(r.best.amount), r.best.key ? date(r.best.key) : ''],
-      ['Daily average', num(r.average, r.decimals), 'per active day']
-    ];
-    tiles.forEach(function (t, i) {
-      var x = gx + (i % 3) * (tw + gap), y = top + Math.floor(i / 3) * (th + gap);
-      card(doc, x, y, tw, th);
-      label(doc, t[0], x + 12, y + 20, { size: 6.5, space: 1.1, max: tw - 20 });
-      text(doc, t[1], x + 12, y + 48, { font: 'bold', size: 21, color: WHITE, max: tw - 22, min: 11 });
-      text(doc, t[2], x + 12, y + 63, { size: 7.5, color: SOFT, max: tw - 20 });
-    });
-
-    // Running total against the steady pace.
-    var ctop = top + dh + 10, ch = 104;
-    card(doc, M, ctop, CW, ch);
-    label(doc, 'Progress over time', M + 16, ctop + 22);
-    var days = r.days, px = M + 18, pw = CW - 36 - 64, py = ctop + 34, ph = ch - 34 - 22;
+    text(doc, num(r.hitRate, 0) + '%', cx, cy + ri * 0.17, { font: 'bold', size: ri * 0.56, color: dark ? WHITE : INK, align: 'center' });
+    text(doc, 'days hit', cx, cy + ri * 0.17 + ri * 0.36, { size: Math.max(5, ri * 0.22), color: dark ? SOFT : MUTE, align: 'center' });
+  }
+  function legendAt(doc, r, cx, y, dark, size) {
+    var c = r.counts, items = [[RED, num(c.hit) + ' hit'], [dark ? WHITE : INK, num(c.partial) + ' partial'], [dark ? GREY : LIGHT, num(c.missed) + ' missed']];
+    doc.setFont(FONT.regular, 'normal'); doc.setFontSize(size);
+    var w = items.reduce(function (n, l) { return n + 9 + doc.getTextWidth(l[1]); }, 0) + 20, x = cx - w / 2;
+    items.forEach(function (l) { doc.setFillColor(l[0]); doc.circle(x + 3, y - size * 0.33, 2.4, 'F'); x += 9 + text(doc, l[1], x + 9, y, { size: size, color: dark ? SOFT : MUTE }).width + 10; });
+  }
+  function tile(doc, x, y, w, h, t, s) {
+    s = s || 1; card(doc, x, y, w, h, 7);
+    label(doc, t[0], x + 11 * s, y + h * 0.26, { size: 6.3 * s, space: 1 * s, max: w - 18 * s });
+    text(doc, t[1], x + 11 * s, y + h * 0.62, { font: 'bold', size: 20 * s, color: WHITE, max: w - 20 * s, min: 9 });
+    text(doc, t[2], x + 11 * s, y + h * 0.83, { size: 7.2 * s, color: SOFT, max: w - 18 * s });
+  }
+  function tilesOf(r) {
+    var c = r.counts;
+    return [['Days hit', num(c.hit), 'of ' + plural(r.counted, 'active day')], ['Days missed', num(c.missed), c.partial ? 'plus ' + num(c.partial) + ' partial' : 'nothing logged'],
+      ['Days off', num(c.off), 'planned rest'], ['Longest streak', num(r.longestStreak), r.longestStreak === 1 ? 'day in a row' : 'days in a row'],
+      ['Best day', num(r.best.amount), r.best.key ? date(r.best.key) : ''], ['Daily average', num(r.average, r.decimals), 'per active day']];
+  }
+  function chartAt(doc, r, x, y, w, h) {
+    card(doc, x, y, w, h);
+    label(doc, 'Progress over time', x + 14, y + 19);
+    var days = r.days, px = x + 16, pw = w - 32 - 58, py = y + 28, ph = h - 28 - 20;
     var high = Math.max(r.target, r.done, 1), step = Math.max(1, Math.ceil(days.length / 240)), you = [], pace = [];
     days.forEach(function (d, i) {
       if (i % step && i !== days.length - 1) return;
-      var x = px + (days.length > 1 ? i / (days.length - 1) : 1) * pw;
-      you.push([x, py + ph - d.cum / high * ph]); pace.push([x, py + ph - d.pace / high * ph]);
+      var xx = px + (days.length > 1 ? i / (days.length - 1) : 1) * pw;
+      you.push([xx, py + ph - d.cum / high * ph]); pace.push([xx, py + ph - d.pace / high * ph]);
     });
     doc.setDrawColor(CARD_LINE); doc.setLineWidth(0.6); doc.line(px, py + ph, px + pw, py + ph);
     if (pace.length > 1) { stroke(doc, pace, SOFT, 0.8, [2.5, 2.5]); stroke(doc, you, RED, 1.8); }
     var end = you[you.length - 1] || [px + pw, py];
     doc.setFillColor(WHITE); doc.circle(end[0], end[1], 2.6, 'F');
-    text(doc, num(r.done), end[0] + 8, Math.max(py + 6, end[1] + 3), { font: 'bold', size: 9, color: WHITE, max: 56 });
-    text(doc, shortDate(r.startKey), px, ctop + ch - 9, { size: 7, color: SOFT });
-    text(doc, shortDate(r.lastKey), px + pw, ctop + ch - 9, { size: 7, color: SOFT, align: 'right' });
-    var key = text(doc, 'You', M + CW - 16, ctop + 22, { size: 7, color: SOFT, align: 'right' }).width;
-    stroke(doc, [[M + CW - 34 - key, ctop + 19.5], [M + CW - 20 - key, ctop + 19.5]], RED, 1.8);
-    var key2 = text(doc, 'Steady pace', M + CW - 44 - key, ctop + 22, { size: 7, color: SOFT, align: 'right' }).width;
-    stroke(doc, [[M + CW - 62 - key - key2, ctop + 19.5], [M + CW - 48 - key - key2, ctop + 19.5]], SOFT, 0.8, [2.5, 2.5]);
-
-    text(doc, 'Issued ' + date(o.issuedKey), M, 750, { size: 8, color: MUTE });
-    wordmark(doc, cx, 750, 8, false);
-    text(doc, 'deadline.roveloper.com', M + CW, 750, { size: 8, color: MUTE, align: 'right' });
+    text(doc, num(r.done), end[0] + 8, Math.max(py + 6, end[1] + 3), { font: 'bold', size: 9, color: WHITE, max: 52 });
+    var k1 = text(doc, 'You', x + w - 14, y + 19, { size: 7, color: SOFT, align: 'right' }).width;
+    stroke(doc, [[x + w - 32 - k1, y + 16.5], [x + w - 18 - k1, y + 16.5]], RED, 1.8);
+    var k2 = text(doc, 'Steady pace', x + w - 42 - k1, y + 19, { size: 7, color: SOFT, align: 'right' }).width;
+    stroke(doc, [[x + w - 60 - k1 - k2, y + 16.5], [x + w - 46 - k1 - k2, y + 16.5]], SOFT, 0.8, [2.5, 2.5]);
+    text(doc, shortDate(r.startKey), px, y + h - 7, { size: 6.5, color: SOFT });
+    text(doc, shortDate(r.lastKey), px + pw, y + h - 7, { size: 6.5, color: SOFT, align: 'right' });
   }
+  function certifies(r, o) {
+    return r.reached ? (o.owner ? 'This certifies that ' + o.owner + ' set this goal, did the work and finished it.' : 'This certifies that this goal was set, worked for and finished.')
+      : (o.owner ? 'This records the goal ' + o.owner + ' set and how far it went.' : 'This records the goal that was set and how far it went.');
+  }
+  function doneLine(r) {
+    return r.reached ? 'Completed ' + date(r.finishedKey) + '  ·  ' + plural(r.daysTaken, 'day') + ' from start to finish' : 'Deadline passed ' + date(r.endKey) + '  ·  ' + num(r.short) + ' ' + r.unit + ' short';
+  }
+
+  function drawCertificate(doc, r, o) {
+    var w = 792, h = 612;
+    frame(doc, w, h, 18, 23);
+    var px = 38, py = 38, pw = 250, ph = h - 76, pcx = px + pw / 2;
+    card(doc, px, py, pw, ph, 10);
+    logo(doc, pcx, py + 74, 88, CARD, true);
+    wordmark(doc, pcx, py + 142, 13, true);
+    rule(doc, pcx - 22, py + 162, pcx + 22, RED, 1.4);
+    label(doc, 'Goal', pcx, py + 204, { align: 'center', size: 7.5, space: 2 });
+    text(doc, r.name, pcx, py + 236, { font: 'bold', size: 23, color: WHITE, align: 'center', max: pw - 36, min: 11 });
+    text(doc, num(r.done), pcx, py + 318, { font: 'bold', size: 58, color: RED, align: 'center', max: pw - 36, min: 20 });
+    text(doc, r.unit + ' completed', pcx, py + 342, { font: 'semi', size: 12, color: WHITE, align: 'center', max: pw - 36 });
+    text(doc, (r.over > 0 ? num(r.percent, 0) + '% of the ' : 'of the ') + num(r.target) + ' goal', pcx, py + 359, { size: 8.5, color: SOFT, align: 'center' });
+    doc.setDrawColor(CARD_LINE); doc.setLineWidth(0.8); doc.line(px + 24, py + ph - 74, px + pw - 24, py + ph - 74);
+    label(doc, 'Started', px + 24, py + ph - 48, { size: 6.5 });
+    text(doc, date(r.startKey), px + 24, py + ph - 30, { font: 'semi', size: 10, color: WHITE });
+    label(doc, r.reached ? 'Completed' : 'Deadline', px + pw - 24, py + ph - 48, { size: 6.5, align: 'right' });
+    text(doc, date(r.reached ? r.finishedKey : r.endKey), px + pw - 24, py + ph - 30, { font: 'semi', size: 10, color: WHITE, align: 'right' });
+
+    var x0 = px + pw + 30, x1 = w - 46, cw = x1 - x0;
+    label(doc, r.reached ? 'Official goal achievement' : 'Official goal record', x0, 74, { size: 8, space: 2.6 });
+    text(doc, r.reached ? 'Certificate of Completion' : 'Final Report', x0, 112, { font: 'bold', size: 33, max: cw });
+    rule(doc, x0, 127, x0 + 60, RED, 1.8);
+    text(doc, certifies(r, o), x0, 152, { size: 10.5, color: MUTE, max: cw });
+    text(doc, r.headline, x0, 196, { font: 'bold', size: 22, max: cw });
+    text(doc, doneLine(r), x0, 214, { size: 10, color: MUTE, max: cw });
+    var top = 236, dh = 190, dw = 150;
+    card(doc, x0, top, dw, dh);
+    label(doc, 'How the days went', x0 + 14, top + 20);
+    donutAt(doc, r, x0 + dw / 2, top + 98, 48, 33, true);
+    legendAt(doc, r, x0 + dw / 2, top + dh - 13, true, 6.6);
+    var gx = x0 + dw + 8, tw = (cw - dw - 24) / 3, th = (dh - 8) / 2;
+    tilesOf(r).forEach(function (t, i) { tile(doc, gx + (i % 3) * (tw + 8), top + Math.floor(i / 3) * (th + 8), tw, th, t, 0.95); });
+    chartAt(doc, r, x0, top + dh + 8, cw, 104);
+    text(doc, 'Issued ' + date(o.issuedKey), x0, h - 44, { size: 8, color: MUTE });
+    text(doc, 'deadline.roveloper.com', x1, h - 44, { size: 8, color: MUTE, align: 'right' });
+  }
+
 
   // ---------- the full record ----------
   var RESULT = { hit: 'Hit', partial: 'Partial', missed: 'Missed', off: 'Day off', free: 'Nothing due' };
@@ -362,7 +361,7 @@
   function make(kind, r, o) {
     o = Object.assign({ owner: '', issuedKey: D.engine.localTodayKey() }, o || {});
     return ready().then(function (fonts) {
-      var doc = newDoc(fonts, r.name + (kind === 'record' ? ' record' : ' certificate'));
+      var doc = newDoc(fonts, r.name + (kind === 'record' ? ' record' : ' certificate'), kind !== 'record');
       (kind === 'record' ? drawRecord : drawCertificate)(doc, r, o);
       return { blob: doc.output('blob'), name: fileName(r, kind) };
     });
