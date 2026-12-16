@@ -315,6 +315,7 @@
       C.invites.push(r.data);
       C.inviteLink = { url: appUrl() + '?join=' + r.data.code, code: r.data.code, goalId: goalId, role: row.role };
       C.app.render();
+      shareLink(C.inviteLink.url); // straight to the phone's share sheet; the link also stays on the page
     }).catch(function (e) { C.app.toast(friendly(e)); C.app.render(); });
   }
   function cancelInvite(code) {
@@ -595,10 +596,16 @@
     if (!goal) return who + ' has invited you to see their goals on Deadline';
     return who + ' has invited you to ' + (link.role === 'viewer' ? 'follow' : 'join') + ' their deadline' + (goal.name ? ': ' + goal.name : '');
   }
+  // Open the phone's share sheet (Messages, Mail and so on). Where there isn't one, copy the link instead.
+  // If the phone refuses because the tap was too long ago, the Share button under the link still works.
+  function shareLink(url) {
+    if (navigator.share) navigator.share({ title: 'Deadline', text: shareText(), url: url }).catch(function () { /* closed, or not allowed right now */ });
+    else copyLink(url);
+  }
   function inviteLinkBox(goalId) {
     var link = C.inviteLink;
     if (!link || link.goalId !== goalId) return '';
-    return '<div class="linkbox"><p class="small">Send this link by text or email. It works once, for 14 days.</p>' +
+    return '<div class="linkbox"><p class="small">Here\'s the link. It works once, for 14 days.</p>' +
       '<input readonly value="' + esc(link.url) + '" aria-label="Invite link">' +
       '<div class="btns"><button class="primary" data-cloud="share" data-url="' + esc(link.url) + '">Share</button>' +
       '<button class="ghost" data-cloud="copy" data-url="' + esc(link.url) + '">Copy</button></div></div>';
@@ -616,9 +623,8 @@
     }).join('') + '</ul>';
     if (owner) {
       h += C.invites.filter(function (i) { return i.deadline_id === g.id; }).map(inviteRow).join('') + inviteLinkBox(g.id) +
-        '<p class="muted small">Invite someone to do this goal alongside you, each with your own count, or to watch your progress.</p>' +
-        '<div class="btns"><button class="primary" data-cloud="invite" data-g="' + g.id + '" data-role="participant">Invite to Do It with Me</button>' +
-        '<button class="ghost" data-cloud="invite" data-g="' + g.id + '" data-role="viewer">Invite to Watch</button></div>';
+        '<p class="muted small">Invite someone to do this goal alongside you, each with your own count. Tap Invite and send the link by text or email.</p>' +
+        '<div class="btns"><button class="primary" data-cloud="invite" data-g="' + g.id + '" data-role="participant">Invite</button></div>';
     } else if (g.role === 'account') {
       h += '<p class="muted small">You can see this because ' + esc(nameOf(g.ownerId)) + ' shared their account with you.</p>' +
         '<div class="btns"><button class="primary" data-cloud="join" data-g="' + g.id + '">Join In and Do It Too</button></div>';
@@ -650,7 +656,7 @@
     if (!C.enabled) return 'Not switched on yet';
     if (!C.user) return 'Sign in to invite people';
     var count = g && g.people ? Object.keys(g.people).length : 1;
-    return count > 1 ? count + ' people in this goal' : 'Invite people to join or watch';
+    return count > 1 ? count + ' people in this goal' : 'Invite people to join';
   }
 
   // ---------- taps ----------
@@ -685,9 +691,7 @@
     else if (act === 'cancel-invite') cancelInvite(b.getAttribute('data-code'));
     else if (act === 'copy') copyLink(b.getAttribute('data-url'));
     else if (act === 'share') {
-      var url = b.getAttribute('data-url');
-      if (navigator.share) navigator.share({ title: 'Deadline', text: shareText(), url: url }).catch(function () { /* closed the share sheet */ });
-      else copyLink(url);
+      shareLink(b.getAttribute('data-url'));
     }
     else if (act === 'remove') removeMember(goalId, b.getAttribute('data-u'));
     else if (act === 'unshare') removeShare(b.getAttribute('data-o'), b.getAttribute('data-m'));

@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.12';
+  var APP_VERSION = '2.13';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.13', items: ['Sharing a goal is one Invite button that opens your phone\'s share sheet. The watch-only invite is gone.'] },
     { v: '2.12', items: ['Settings starts with Account, then Notifications, Appearance and Backup. Sharing and Quick-Add Buttons are on each goal\'s page under the Goals tab.',
       'The background lines are reshaped so each one stands on its own.'] },
     { v: '2.11', items: ['A new laser line on the right side of the background, and the straight line across the middle is gone.'] },

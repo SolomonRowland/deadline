@@ -96,12 +96,12 @@
         ] }
     ] },
     { title: 'Sharing', guides: [
-      { id: 'share', title: 'Invite People to a Goal', summary: 'Do it together or let someone watch.',
+      { id: 'share', title: 'Invite People to a Goal', summary: 'Do a goal together, each with your own count.',
         steps: [
           'Sign in: tap the gear at the top right, then Account.',
           'Open the goal on the Goals tab, then People and Sharing.',
-          'Tap Invite to Do It with Me, or Invite to Watch.',
-          'Send the link. It works once and lasts 14 days.',
+          'Tap Invite. Your phone\'s share sheet opens.',
+          'Pick Messages, Mail or any other app and send it. The link works once and lasts 14 days.',
           'When they join, a Team board appears on the Today tab. Tap a name to see that person\'s days.'
         ],
         notes: ['Everyone on a shared goal works toward the same total and dates, each with their own count and days off.',

@@ -14,6 +14,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     await ctx.exposeFunction('__db', s => JSON.stringify(handle(db, JSON.parse(s))));
     await ctx.addInitScript(CLIENT);
+    await ctx.addInitScript(() => { navigator.share = d => { window.__shared = d; return Promise.resolve(); }; }); // stands in for the phone's share sheet
     // config.js would overwrite the fake settings, so serve a fake one
     await ctx.route('**/js/config.js', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
     await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: '', contentType: 'text/javascript' }));
@@ -47,6 +48,9 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await sam.waitForSelector('.linkbox input');
   const link = await sam.inputValue('.linkbox input');
   expect(/\?join=[0-9a-f]+$/.test(link), 'invite link created');
+  const shared = await sam.evaluate(() => window.__shared);
+  expect(shared && shared.url === link && shared.text === 'Sam has invited you to join their deadline: 100K push-ups', 'Invite opens the share sheet with: ' + (shared && shared.text));
+  expect(await sam.locator('[data-cloud=invite][data-role=viewer][data-g]').count() === 0, 'there is no watch-only invite on a goal');
   await sam.screenshot({ path: SHOTS + '/share-invite.png' });
 
   // Alex opens the link, signs up, and lands in the deadline
