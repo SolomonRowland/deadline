@@ -128,7 +128,7 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
   expect(/50/.test(await fin.locator('.hero-foot').innerText()), 'after raising the total the goal is running again at 50%');
   await fin.fill('#amount', '500'); await fin.click('.log button'); await fin.waitForSelector('.moment');
   await fin.click('[data-act=moment-report]'); await fin.waitForSelector('.report-hero');
-  expect(await fin.locator('.moment').count() === 0 && (await fin.locator('.page-title').innerText()) === 'Completion report', 'See completion report opens the report');
+  expect(await fin.locator('.moment').count() === 0 && (await fin.locator('.page-title').innerText()) === 'Completion Report', 'See completion report opens the report');
   const names = await fin.evaluate(() => [Deadline.pdf.fileName({ name: '100,000 Push-Ups', reached: true }, 'certificate'), Deadline.pdf.fileName({ name: 'Run 5k / day: "fast"?', reached: true }, 'record'), Deadline.pdf.fileName({ name: '', reached: false }, 'certificate')]);
   expect(names[0] === 'Deadline Completion Certificate_100,000 Push-Ups.pdf', 'the certificate file is named ' + names[0]);
   expect(names[1] === 'Deadline Data Report_Run 5k day fast.pdf', 'the data report file is named ' + names[1]);

@@ -71,7 +71,7 @@ test('a training goal reports weeks, and is only complete when the person says t
   assert.strictEqual(r.reached, true);
   assert.strictEqual(r.headline, 'Result: 3:58:12');
   assert.strictEqual(r.ring, 100);
-  assert.strictEqual(R.tiles(r, { num: String, date: String, short: String })[0][0], 'Weeks hit');
+  assert.strictEqual(R.tiles(r, { num: String, date: String, short: String })[0][0], 'Weeks Hit');
 });
 
 test('a count goal lists each one and has no missed days', () => {

@@ -3,14 +3,16 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.8';
+  var APP_VERSION = '2.9';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.9', items: ['Titles, labels and buttons are capitalized, and there\'s a new tagline.',
+      'Sharing an invite now says who invited you and to which goal.'] },
     { v: '2.8', items: ['Finishing a goal now offers your completion report or Extend the goal, instead of Keep going.',
       'PDFs are named Deadline Completion Certificate and Deadline Data Report, followed by the goal\'s name.',
       'A finished goal, week or month turns its whole progress line green.'] },
     { v: '2.7', items: ['A red dot on the gear when a new version is ready. Tap Update in Settings to get it.',
-      'Pictures in the Help Center guides.', 'Delete my account, under Settings then Account.'] },
+      'Pictures in the Help Center guides.', 'Delete My Account, under Settings then Account.'] },
     { v: '2.6', items: ['All goals today: one card on Today with every goal you have running.',
       'Cards and buttons are solid, so the background lines stay behind them.'] },
     { v: '2.5', items: ['Three kinds of goal: add it up, train for the day, count the big ones.',
@@ -41,12 +43,12 @@
     var since = S.ui.whatsNew, body = newsList(since) || newsList(WHATS_NEW[1] ? WHATS_NEW[1].v : null);
     // Coming from far back: the two newest versions are enough.
     if (WHATS_NEW.filter(function (n) { return newer(n.v, since); }).length > 2) body = newsList(WHATS_NEW[2].v);
-    return '<section class="card recap whatsnew"><div class="card-head"><h2>What\'s new</h2>' +
+    return '<section class="card recap whatsnew"><div class="card-head"><h2>What\'s New</h2>' +
       '<button class="recap-x" data-act="news-close" aria-label="Dismiss">' + V.icon('close') + '</button></div>' + body + '</section>';
   }
   function updateCard() {
     if (!S.ui.update) return '';
-    return '<button class="card update-card" data-act="update-now"><span class="update-dot"></span><span class="set-text"><b>Update ready</b>' +
+    return '<button class="card update-card" data-act="update-now"><span class="update-dot"></span><span class="set-text"><b>Update Ready</b>' +
       '<span>Version ' + esc(S.ui.update) + ' is here. Tap to update.</span></span>' + V.icon('chevron') + '</button>';
   }
 
@@ -60,8 +62,8 @@
   // ---------- the Settings list ----------
   function list(goal) {
     var deadlineRows = [];
-    deadlineRows.push(row('people', 'people', 'People and sharing', D.cloud.peopleLine(goal)));
-    if (S.canLog(goal)) deadlineRows.push(row('quick', 'plus', 'Quick-add buttons', quickButtons(goal).map(function (n) { return '+' + F.num(n); }).join('  ')));
+    deadlineRows.push(row('people', 'people', 'People and Sharing', D.cloud.peopleLine(goal)));
+    if (S.canLog(goal)) deadlineRows.push(row('quick', 'plus', 'Quick-Add Buttons', quickButtons(goal).map(function (n) { return '+' + F.num(n); }).join('  ')));
     return '<h1 class="page-title">Settings</h1>' + updateCard() +
       group(esc(goal.name || 'This goal'), deadlineRows) +
       group('Preferences', [
@@ -77,7 +79,7 @@
   }
 
   // ---------- pages ----------
-  var TITLES = { people: 'People and sharing', notifications: 'Notifications', quick: 'Quick-add buttons', account: 'Account',
+  var TITLES = { people: 'People and Sharing', notifications: 'Notifications', quick: 'Quick-Add Buttons', account: 'Account',
     appearance: 'Appearance', backup: 'Backup', help: 'Help Center', about: 'About' };
 
   // ---------- quick-add buttons ----------
@@ -85,7 +87,7 @@
   function quickButtons(goal) { return goal.quick && goal.quick.length ? goal.quick : DEFAULT_QUICK; }
   function quickPage(goal) {
     var now = quickButtons(goal);
-    return '<form class="card form" data-form="quick"><h2>Buttons on the Today tab</h2>' +
+    return '<form class="card form" data-form="quick"><h2>Buttons on the Today Tab</h2>' +
       '<p class="muted small">Up to four amounts you add often. Leave a box empty to drop that button.</p><div class="quick-edit">' +
       [0, 1, 2, 3].map(function (i) {
         return '<label>Button ' + (i + 1) + '<input name="q" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + (now[i] == null ? '' : F.inputNum(now[i])) + '"></label>';
@@ -101,17 +103,17 @@
     return 'Off';
   }
   function pushCard() {
-    var h = '<section class="card"><h2>Push notifications</h2>';
+    var h = '<section class="card"><h2>Push Notifications</h2>';
     if (D.cloud.pushOn()) {
       return h + '<p><b class="good-t">On for this phone.</b> They arrive even when Deadline is closed.</p>' +
-        '<div class="btns"><button class="ghost" data-act="push-off">Turn off on this phone</button></div></section>';
+        '<div class="btns"><button class="ghost" data-act="push-off">Turn Off on This Phone</button></div></section>';
     }
     if (!D.cloud.pushReady() && !D.cloud.enabled) {
       return h + '<p class="muted">Notifications that arrive with the app closed need accounts, which aren\'t switched on yet. ' +
         'For now Deadline can notify you while it\'s open or was just used, and calendar reminders below always work.</p>' +
-        (R.permitted() ? '<p class="good-t small">Allowed on this phone.</p>' : '<div class="btns"><button class="ghost" data-act="notify-local"' + (R.supported() ? '' : ' disabled') + '>Allow notifications</button></div>') + '</section>';
+        (R.permitted() ? '<p class="good-t small">Allowed on this phone.</p>' : '<div class="btns"><button class="ghost" data-act="notify-local"' + (R.supported() ? '' : ' disabled') + '>Allow Notifications</button></div>') + '</section>';
     }
-    if (!D.cloud.user) return h + '<p class="muted">Sign in to get notifications when Deadline is closed.</p><div class="btns"><button class="primary" data-cloud="signin">Sign in</button></div></section>';
+    if (!D.cloud.user) return h + '<p class="muted">Sign in to get notifications when Deadline is closed.</p><div class="btns"><button class="primary" data-cloud="signin">Sign In</button></div></section>';
     if (R.isIos() && !R.installed()) {
       return h + '<p class="muted">On iPhone, notifications work once Deadline is on your Home Screen.</p><ol class="steps">' +
         '<li>Tap the Share button in Safari.</li><li>Tap Add to Home Screen.</li><li>Open Deadline from the new icon and come back here.</li></ol></section>';
@@ -119,7 +121,7 @@
     if (R.blocked()) return h + '<p class="muted">Notifications are blocked for Deadline. Allow them in your phone\'s Settings, then come back here.</p></section>';
     if (!D.cloud.pushReady()) return h + '<p class="muted">This browser can\'t receive push notifications.</p></section>';
     return h + '<p class="muted">Get today\'s number in the morning and a nudge in the evening, even with the app closed.</p>' +
-      '<div class="btns"><button class="primary" data-act="push-on">Turn on notifications</button></div></section>';
+      '<div class="btns"><button class="primary" data-act="push-on">Turn On Notifications</button></div></section>';
   }
   function toggle(key, on, title, note, extra) {
     return '<div class="pref"><label class="check"><input type="checkbox" data-change="pref" data-key="' + key + '"' + (on ? ' checked' : '') + '>' +
@@ -134,17 +136,17 @@
     var example = window.DeadlineNotify.morning(D.engine, goal, s, p.checkpoints);
     var days = F.DOW.map(function (name, i) { return '<option value="' + i + '"' + (+p.weeklyDay === i ? ' selected' : '') + '>' + name + '</option>'; }).join('');
     return pushCard() +
-      '<section class="card prefs"><h2>What to send</h2>' +
-      toggle('morning', !!p.morning, 'Morning number', 'Today\'s target, and a heads-up when a sub-deadline ends within 2 days.', timeBox('morning', p.morning || lastTimes.morning)) +
-      toggle('evening', !!p.evening, 'Evening nudge', 'Only if today isn\'t covered yet. Quiet on days off.', timeBox('evening', p.evening || lastTimes.evening)) +
-      toggle('weekly', !!p.weekly, 'Weekly recap', 'Done against planned, streak, best day and next week\'s number.',
+      '<section class="card prefs"><h2>What to Send</h2>' +
+      toggle('morning', !!p.morning, 'Morning Number', 'Today\'s target, and a heads-up when a sub-deadline ends within 2 days.', timeBox('morning', p.morning || lastTimes.morning)) +
+      toggle('evening', !!p.evening, 'Evening Nudge', 'Only if today isn\'t covered yet. Quiet on days off.', timeBox('evening', p.evening || lastTimes.evening)) +
+      toggle('weekly', !!p.weekly, 'Weekly Recap', 'Done against planned, streak, best day and next week\'s number.',
         '<div class="pref-row"><select data-change="pref-day" aria-label="Day"' + (p.weekly ? '' : ' disabled') + '>' + days + '</select>' + timeBox('weekly', p.weekly || lastTimes.weekly) + '</div>') +
-      toggle('checkpoints', p.checkpoints, 'Sub-deadline heads-up', '"2 days left in Q1, 1,200 to go."') +
-      toggle('team', p.team, 'Team activity', 'When someone on a shared goal logs.') +
-      toggle('badge', p.badge, 'Number on the app icon', 'How many goals still need something today.') +
+      toggle('checkpoints', p.checkpoints, 'Sub-Deadline Heads-Up', '"2 days left in Q1, 1,200 to go."') +
+      toggle('team', p.team, 'Team Activity', 'When someone on a shared goal logs.') +
+      toggle('badge', p.badge, 'Number on the App Icon', 'How many goals still need something today.') +
       (example ? '<p class="example"><span class="muted small">This morning\'s would read</span><br>' + F.esc(example.body) + '</p>' : '') + '</section>' +
-      '<section class="card"><h2>Phone calendar</h2><p class="muted small">Adds repeating reminders at your morning and evening times to your phone\'s calendar, through the deadline date. They ring even without an account.</p>' +
-      '<div class="btns"><button class="ghost" data-act="ics"' + (p.morning || p.evening ? '' : ' disabled') + '>Add to calendar</button></div></section>';
+      '<section class="card"><h2>Phone Calendar</h2><p class="muted small">Adds repeating reminders at your morning and evening times to your phone\'s calendar, through the deadline date. They ring even without an account.</p>' +
+      '<div class="btns"><button class="ghost" data-act="ics"' + (p.morning || p.evening ? '' : ' disabled') + '>Add to Calendar</button></div></section>';
   }
 
   function appearancePage() {
@@ -159,19 +161,19 @@
     if (D.cloud.user) {
       return '<section class="card"><h2>Saved in your account</h2><p class="muted">Your goals sync to your account, so there\'s nothing to back up. Sign in on any phone to see them.</p>' +
         '<p class="muted small">You can still save a copy of what\'s on this phone as a file.</p>' +
-        '<div class="btns"><button class="ghost" data-act="export">Save a copy</button></div></section>';
+        '<div class="btns"><button class="ghost" data-act="export">Save a Copy</button></div></section>';
     }
-    return '<section class="card"><h2>Save a backup</h2><p class="muted">Everything is saved on this phone only. Save a backup file now and then, and use it to move to a new phone.</p>' +
-      '<div class="btns"><button class="primary" data-act="export">Save backup</button></div></section>' +
-      '<section class="card"><h2>Restore a backup</h2><p class="muted">Replaces what\'s on this phone with the goals in a backup file. You can undo right after.</p>' +
-      '<div class="btns"><label class="ghost filebtn">Restore backup<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
+    return '<section class="card"><h2>Save a Backup</h2><p class="muted">Everything is saved on this phone only. Save a backup file now and then, and use it to move to a new phone.</p>' +
+      '<div class="btns"><button class="primary" data-act="export">Save Backup</button></div></section>' +
+      '<section class="card"><h2>Restore a Backup</h2><p class="muted">Replaces what\'s on this phone with the goals in a backup file. You can undo right after.</p>' +
+      '<div class="btns"><label class="ghost filebtn">Restore Backup<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
   }
 
   function aboutPage() {
     return '<section class="card about"><div class="login-logo about-logo">' + V.logoMark() + '</div>' + V.brand() + '<p class="tagline">' + V.tagline + '</p><p class="muted">Version ' + APP_VERSION + '</p>' +
       '<p>' + V.about + '</p>' +
       '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p></section>' +
-      '<section class="card"><h2>What\'s new</h2>' + newsList(null) + '</section>';
+      '<section class="card"><h2>What\'s New</h2>' + newsList(null) + '</section>';
   }
 
   // One Settings page with its back button. `goal` is the deadline on screen.

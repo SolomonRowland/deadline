@@ -29,7 +29,7 @@ function seed() {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "window.DEADLINE_CLOUD = { url: '', key: '', push: '' };", contentType: 'text/javascript' }));
   let newVersion = false;
-  await ctx.route('**/version.json*', r => r.fulfill({ body: JSON.stringify({ version: newVersion ? '2.8' : '0' }), contentType: 'application/json' }));
+  await ctx.route('**/version.json*', r => r.fulfill({ body: JSON.stringify({ version: newVersion ? '3.0' : '0' }), contentType: 'application/json' }));
   const page = await ctx.newPage();
   page.on('pageerror', e => { console.log('PAGE ERROR', e.message); process.exitCode = 1; });
   await page.clock.setFixedTime(new Date('2027-02-10T09:00:00'));

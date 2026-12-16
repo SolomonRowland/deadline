@@ -113,29 +113,29 @@
   function tiles(r, f) {
     var c = r.counts, s = function (n, word) { return f.num(n) + ' ' + word + (n === 1 ? '' : 's'); };
     if (r.kind === 'event') return [
-      ['Weeks hit', f.num(r.weeksHit), 'of ' + s(r.weeks.length, 'week')],
-      ['Biggest week', f.num(r.bestWeek.done), r.bestWeek.label],
-      ['Longest day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
-      ['Days trained', f.num(c.hit + c.partial), 'of ' + s(r.days.length, 'day')],
-      ['Days off', f.num(c.off), 'planned rest'],
-      ['Weekly average', f.num(r.weeks.length ? r.done / r.weeks.length : 0), 'per week']];
+      ['Weeks Hit', f.num(r.weeksHit), 'of ' + s(r.weeks.length, 'week')],
+      ['Biggest Week', f.num(r.bestWeek.done), r.bestWeek.label],
+      ['Longest Day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
+      ['Days Trained', f.num(c.hit + c.partial), 'of ' + s(r.days.length, 'day')],
+      ['Days Off', f.num(c.off), 'planned rest'],
+      ['Weekly Average', f.num(r.weeks.length ? r.done / r.weeks.length : 0), 'per week']];
     if (r.kind === 'count') {
       var first = r.wins[0], last = r.wins[r.wins.length - 1];
       return [
-        ['Days out', f.num(r.wins.length), 'days with one logged'],
-        ['Best month', f.num(r.bestMonth.done), r.bestMonth.label],
-        ['Biggest day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
-        ['Average gap', f.num(r.gap), r.wins.length > 1 ? 'days between' : 'only one day logged'],
+        ['Days Out', f.num(r.wins.length), 'days with one logged'],
+        ['Best Month', f.num(r.bestMonth.done), r.bestMonth.label],
+        ['Biggest Day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
+        ['Average Gap', f.num(r.gap), r.wins.length > 1 ? 'days between' : 'only one day logged'],
         ['First', first ? f.short(first.key) : '-', first ? first.note || f.date(first.key) : ''],
         ['Last', last ? f.short(last.key) : '-', last ? last.note || f.date(last.key) : '']];
     }
     return [
-      ['Days hit', f.num(c.hit), 'of ' + s(r.counted, 'active day')],
-      ['Days missed', f.num(c.missed), c.partial ? 'plus ' + f.num(c.partial) + ' partial' : 'nothing logged'],
-      ['Days off', f.num(c.off), 'planned rest'],
-      ['Longest streak', f.num(r.longestStreak), r.longestStreak === 1 ? 'day in a row' : 'days in a row'],
-      ['Best day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
-      ['Daily average', f.num(r.average, r.decimals), 'per active day']];
+      ['Days Hit', f.num(c.hit), 'of ' + s(r.counted, 'active day')],
+      ['Days Missed', f.num(c.missed), c.partial ? 'plus ' + f.num(c.partial) + ' partial' : 'nothing logged'],
+      ['Days Off', f.num(c.off), 'planned rest'],
+      ['Longest Streak', f.num(r.longestStreak), r.longestStreak === 1 ? 'day in a row' : 'days in a row'],
+      ['Best Day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
+      ['Daily Average', f.num(r.average, r.decimals), 'per active day']];
   }
 
   var api = { build: build, isFinished: isFinished, tiles: tiles };

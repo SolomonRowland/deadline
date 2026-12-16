@@ -118,7 +118,7 @@
     var after = E.summary(goal, E.localTodayKey()), crossed = null;
     MILESTONES.forEach(function (m) { if (before.percent < m && after.percent >= m) crossed = m; });
     if (crossed) {
-      return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Goal complete' : crossed + '% done',
+      return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Goal Complete' : crossed + '% done',
         done: crossed === 100, canExtend: crossed === 100 && S.canEdit(goal) && after.kind !== 'event',
         text: F.num(after.done) + ' of ' + F.num(after.target) + ' ' + F.unit(goal) + (crossed === 100 ? '. You did it.' : '. ' + F.num(after.remaining) + ' to go.') });
     }
@@ -362,7 +362,7 @@
     },
     theme: function (b) { S.setTheme(b.getAttribute('data-id')); render(); },
     ics: function (b, goal) { R.downloadCalendar(goal); },
-    'notify-local': function () { R.askPermission().then(function (on) { R.schedule(); render(); if (!on) toast('Notifications are off. Add to calendar still works.'); }); },
+    'notify-local': function () { R.askPermission().then(function (on) { R.schedule(); render(); if (!on) toast('Notifications are off. Add to Calendar still works.'); }); },
     'push-on': function (b) {
       b.disabled = true; b.textContent = 'Turning on';
       D.cloud.enablePush(R.prefs()).then(function () { R.schedule(); toast('Notifications are on'); }, function (e) { toast(e.message || 'Couldn\'t turn on notifications'); }).then(render);
@@ -461,12 +461,12 @@
       toast((off ? 'Took off ' : 'Put back ') + F.plural(to - from + 1, 'day'));
     },
     editor: function (form) { saveEditor(form); },
-    // "Yes, I did it" on a training goal's report.
+    // "Yes, I Did It" on a training goal's report.
     eventdone: function (form, goal) {
       if (!S.canEdit(goal)) return;
       goal.completed = true; goal.result = String(new FormData(form).get('result') || '').trim().slice(0, 60);
       saveSettings(goal);
-      showMoment({ kind: 'milestone', percent: 100, title: 'You did it', text: (goal.name || 'The big day') + (goal.result ? ': ' + goal.result : '') + '. Your certificate is ready.' });
+      showMoment({ kind: 'milestone', percent: 100, title: 'You did it', text: (goal.name || 'The Big Day') + (goal.result ? ': ' + goal.result : '') + '. Your certificate is ready.' });
     },
     reminder: function (form) {
       var fd = new FormData(form), date = fd.get('date'), time = fd.get('time');
@@ -474,7 +474,7 @@
       var id = 'r' + Date.now().toString(36);
       R.setPrefs({ reminders: R.prefs().reminders.concat([{ id: id, date: date, time: time, note: String(fd.get('note') || '').trim().slice(0, 120) }]) });
       ui.sheet = null; render();
-      toast(D.cloud.pushOn() || R.permitted() ? 'Reminder set for ' + F.shortDate(date) : 'Reminder saved. Turn on notifications in Settings to get it.');
+      toast(D.cloud.pushOn() || R.permitted() ? 'Reminder set for ' + F.shortDate(date) : 'Reminder saved. Turn On Notifications in Settings to get it.');
     },
     quick: function (form, goal) {
       var amounts = new FormData(form).getAll('q').map(F.parseNum).filter(function (n) { return n > 0; });
@@ -568,7 +568,7 @@
       if (startY == null) return;
       if (window.scrollY > 0) { startY = null; show(0, ''); return; }
       dist = Math.max(0, (e.touches[0].clientY - startY) * 0.5);
-      show(Math.min(dist, PULL_AT + 20), dist >= PULL_AT ? 'Release to update' : 'Pull to update');
+      show(Math.min(dist, PULL_AT + 20), dist >= PULL_AT ? 'Release to Update' : 'Pull to Update');
     }, { passive: true });
     function end() {
       if (startY == null) return;

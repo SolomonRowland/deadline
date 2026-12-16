@@ -167,7 +167,7 @@
     text(doc, num(r.done), end[0] + 8, Math.max(py + 6, end[1] + 3), { font: 'bold', size: 9, color: WHITE, max: 52 });
     var k1 = text(doc, 'You', x + w - 14, y + 19, { size: 7, color: SOFT, align: 'right' }).width;
     stroke(doc, [[x + w - 32 - k1, y + 16.5], [x + w - 18 - k1, y + 16.5]], RED, 1.8);
-    var k2 = text(doc, 'Steady pace', x + w - 42 - k1, y + 19, { size: 7, color: SOFT, align: 'right' }).width;
+    var k2 = text(doc, 'Steady Pace', x + w - 42 - k1, y + 19, { size: 7, color: SOFT, align: 'right' }).width;
     stroke(doc, [[x + w - 60 - k1 - k2, y + 16.5], [x + w - 46 - k1 - k2, y + 16.5]], SOFT, 0.8, [2.5, 2.5]);
     // Along the bottom: days for a short goal, then weeks, months, quarters or years as the goal gets longer.
     var n = days.length, by = n <= 14 ? 'day' : n <= 62 ? 'week' : n <= 730 ? 'month' : n <= 1830 ? 'quarter' : 'year';
@@ -201,7 +201,7 @@
   function doneLine(r) {
     var line = r.kind === 'event' ? (r.reached ? 'The big day: ' : 'Planned for ') + date(r.endKey) + '  ·  ' + plural(r.weeks.length, 'week') + ' of training'
       : r.reached ? 'Completed ' + date(r.finishedKey) + '  ·  ' + plural(r.daysTaken, 'day') + ' from start to finish'
-      : 'Deadline passed ' + date(r.endKey) + '  ·  ' + num(r.short) + ' ' + r.unit + ' short';
+      : 'Deadline Passed ' + date(r.endKey) + '  ·  ' + num(r.short) + ' ' + r.unit + ' short';
     r.extras.forEach(function (x) { if (x.days) line += '  ·  ' + num(x.value, x.agg === 'average' ? 1 : undefined) + ' ' + x.name + (x.agg === 'average' ? ' average' : x.agg === 'best' ? ' best' : ''); });
     return line;
   }
@@ -222,11 +222,11 @@
     doc.setDrawColor(CARD_LINE); doc.setLineWidth(0.8); doc.line(px + 24, py + ph - 74, px + pw - 24, py + ph - 74);
     label(doc, 'Started', px + 24, py + ph - 48, { size: 6.5 });
     text(doc, date(r.startKey), px + 24, py + ph - 30, { font: 'semi', size: 10, color: WHITE });
-    label(doc, r.kind === 'event' ? 'The big day' : r.reached ? 'Completed' : 'Deadline', px + pw - 24, py + ph - 48, { size: 6.5, align: 'right' });
+    label(doc, r.kind === 'event' ? 'The Big Day' : r.reached ? 'Completed' : 'Deadline', px + pw - 24, py + ph - 48, { size: 6.5, align: 'right' });
     text(doc, date(r.reached ? r.finishedKey : r.endKey), px + pw - 24, py + ph - 30, { font: 'semi', size: 10, color: WHITE, align: 'right' });
 
     var x0 = px + pw + 30, x1 = w - 46, cw = x1 - x0;
-    label(doc, r.reached ? 'Official goal achievement' : 'Official goal record', x0, 74, { size: 8, space: 2.6 });
+    label(doc, r.reached ? 'Official Goal Achievement' : 'Official Goal Record', x0, 74, { size: 8, space: 2.6 });
     text(doc, r.reached ? 'Certificate of Completion' : 'Final Report', x0, 112, { font: 'bold', size: 33, max: cw });
     rule(doc, x0, 127, x0 + 60, RED, 1.8);
     text(doc, certifies(r, o), x0, 152, { size: 10.5, color: MUTE, max: cw });
@@ -234,7 +234,7 @@
     text(doc, doneLine(r), x0, 214, { size: 10, color: MUTE, max: cw });
     var top = 236, dh = 190, dw = 150;
     card(doc, x0, top, dw, dh);
-    label(doc, r.reached ? 'Goal completed' : 'How far it went', x0 + 14, top + 20);
+    label(doc, r.reached ? 'Goal Completed' : 'How Far It Went', x0 + 14, top + 20);
     ringAt(doc, r, x0 + dw / 2, top + 96, 48, 33);
     text(doc, daysLine(r), x0 + dw / 2, top + dh - 14, { size: 6.8, color: SOFT, align: 'center', max: dw - 16 });
     var gx = x0 + dw + 8, tw = (cw - dw - 24) / 3, th = (dh - 8) / 2;
@@ -246,7 +246,7 @@
 
 
   // ---------- the full record ----------
-  var RESULT = { hit: 'Hit', partial: 'Partial', missed: 'Missed', off: 'Day off', free: 'Nothing due' }, RESULT_COUNT = { hit: 'Logged', off: 'Day off', free: '-' };
+  var RESULT = { hit: 'Hit', partial: 'Partial', missed: 'Missed', off: 'Day Off', free: 'Nothing due' }, RESULT_COUNT = { hit: 'Logged', off: 'Day Off', free: '-' };
   function drawRecord(doc, r, o) {
     var M = 44, CW = W - M * 2, y = 0, BOTTOM = H - 54;
     function need(space) { if (y + space > BOTTOM) { doc.addPage(); y = 50; return true; } return false; }
@@ -255,7 +255,7 @@
     logo(doc, M + 17, 55, 34, WHITE, false);
     doc.setFont(FONT.bold, 'normal'); doc.setFontSize(13);
     wordmark(doc, M + 44 + (widthOf(doc, 'DEAD', 3.9) + 3.9 + widthOf(doc, 'LINE', 3.9)) / 2, 60, 13, false);
-    label(doc, 'Goal record', M + CW, 58, { align: 'right', size: 8, space: 2.2 });
+    label(doc, 'Goal Record', M + CW, 58, { align: 'right', size: 8, space: 2.2 });
     rule(doc, M, 80, M + CW, INK, 1.2);
     text(doc, r.name, M, 114, { font: 'bold', size: 24, max: CW, min: 13 });
     text(doc, num(r.target) + ' ' + r.unit + '  ·  ' + date(r.startKey) + ' to ' + date(r.endKey) + (o.owner ? '  ·  ' + o.owner : ''), M, 132, { size: 10, color: MUTE, max: CW });
@@ -325,22 +325,22 @@
         { title: 'Partial', w: 8, align: right, value: function (p) { return num(p.partial); } },
         { title: 'Missed', w: 8, align: right, value: function (p) { return num(p.missed); } },
         { title: 'Off', w: 6, align: right, value: function (p) { return num(p.off); } }]).concat([
-        { title: 'Running total', w: 15, align: right, value: function (p) { return num(p.cum); }, font: bold }]);
+        { title: 'Running Total', w: 15, align: right, value: function (p) { return num(p.cum); }, font: bold }]);
     };
     var planned = r.months.reduce(function (n, m) { return n + m.planned; }, 0);
     var totals = [null, num(planned), num(r.done), signed(r.done - planned)].concat(r.kind === 'count' ? [] : [num(c.hit), num(c.partial), num(c.missed), num(c.off)]).concat([num(r.done)]);
-    table('By month', r.kind === 'event' ? 'Planned is the training plan' : 'Planned is the steady pace to the deadline', periodCols({ title: 'Month', w: 20, value: function (p) { return p.label; }, font: bold }),
-      r.months, { total: ['Whole goal'].concat(totals.slice(1)) });
-    table('By week', plural(r.weeks.length, 'week'), periodCols({ title: 'Week', w: 20, value: function (p) {
+    table('By Month', r.kind === 'event' ? 'Planned is the training plan' : 'Planned is the steady pace to the deadline', periodCols({ title: 'Month', w: 20, value: function (p) { return p.label; }, font: bold }),
+      r.months, { total: ['Whole Goal'].concat(totals.slice(1)) });
+    table('By Week', plural(r.weeks.length, 'week'), periodCols({ title: 'Week', w: 20, value: function (p) {
       return p.label + '  ·  ' + shortDate(p.startKey) + (p.endKey === p.startKey ? '' : ' to ' + shortDate(p.endKey)); } }),
-      r.weeks, { total: ['Whole goal'].concat(totals.slice(1)) });
+      r.weeks, { total: ['Whole Goal'].concat(totals.slice(1)) });
 
     if (r.kind === 'count') {
-      table('Each one', plural(r.wins.length, 'day') + ' logged', [
+      table('Each One', plural(r.wins.length, 'day') + ' logged', [
         { title: 'Date', w: 26, value: function (x) { var p = parts(x.key); return DOW[new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay()] + ', ' + MON[p.m] + ' ' + p.d + ', ' + p.y; } },
-        { title: 'Which one', w: 44, value: function (x) { return x.note || '-'; }, font: bold },
+        { title: 'Which One', w: 44, value: function (x) { return x.note || '-'; }, font: bold },
         { title: 'Logged', w: 12, align: right, value: function (x) { return num(x.amount); } },
-        { title: 'Running total', w: 18, align: right, value: function (x) { return num(x.cum); }, font: bold }], r.wins);
+        { title: 'Running Total', w: 18, align: right, value: function (x) { return num(x.cum); }, font: bold }], r.wins);
     }
     var extraCols = r.extras.map(function (x) {
       return { title: x.name, w: 12, align: right, value: function (d) { return d.more && +d.more[x.id] > 0 ? num(+d.more[x.id]) : '-'; }, color: function () { return MUTE; } };
@@ -358,13 +358,13 @@
       dayRows.push(d);
     });
     var tone = { hit: RED, partial: MUTE, missed: INK, off: SOFT, free: SOFT };
-    if (r.kind !== 'count') table('Every day', plural(r.days.length, 'day'), [
+    if (r.kind !== 'count') table('Every Day', plural(r.days.length, 'day'), [
       { title: 'Date', w: 24, value: function (d) { var p = parts(d.key); return DOW[d.dow] + ', ' + MON[p.m] + ' ' + p.d + ', ' + p.y; } },
       { title: 'Target', w: 14, align: right, value: function (d) { return d.status === 'off' || d.status === 'free' ? '-' : num(d.target); }, color: function () { return MUTE; } },
       { title: 'Done', w: 14, align: right, value: function (d) { return d.done ? num(d.done) : '-'; }, font: bold },
       { title: 'Difference', w: 14, align: right, value: function (d) { return d.status === 'off' || d.status === 'free' ? '-' : signed(d.done - d.target); },
         color: function (d) { return d.status !== 'off' && d.done - d.target < -0.05 ? RED : INK; } },
-      { title: 'Running total', w: 17, align: right, value: function (d) { return num(d.cum); } }].concat(extraCols).concat([
+      { title: 'Running Total', w: 17, align: right, value: function (d) { return num(d.cum); } }].concat(extraCols).concat([
       { title: 'Result', w: 17, value: function (d) { return (r.kind === 'count' ? RESULT_COUNT : RESULT)[d.status]; }, dot: function (d) { return tone[d.status]; },
         font: function (d) { return d.status === 'hit' || d.status === 'missed' ? 'semi' : 'regular'; },
         color: function (d) { return d.status === 'hit' ? RED : d.status === 'missed' ? INK : MUTE; } }

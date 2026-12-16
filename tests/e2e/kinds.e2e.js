@@ -51,9 +51,9 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   // On the big day: say it happened, get the certificate
   await page.clock.setFixedTime(new Date('2027-04-25T18:00:00')); await page.reload();
   await page.click('[data-tab=today]'); await page.click('[data-act=report]'); await page.waitForSelector('.report-hero');
-  expect((await page.locator('.page-title').innerText()) === 'Final report', 'before the person says so, it is a final report');
+  expect((await page.locator('.page-title').innerText()) === 'Final Report', 'before the person says so, it is a final report');
   await page.fill('form[data-form=eventdone] input[name=result]', '3:58:12'); await page.click('form[data-form=eventdone] button');
-  expect((await page.locator('.page-title').innerText()) === 'Completion report' && (await page.locator('.report-head').innerText()) === 'Result: 3:58:12', 'saying "I did it" turns it into a completion report with the result');
+  expect((await page.locator('.page-title').innerText()) === 'Completion Report' && (await page.locator('.report-head').innerText()) === 'Result: 3:58:12', 'saying "I did it" turns it into a completion report with the result');
   expect((await page.locator('.donut-n').textContent()) === '100%', 'the ring shows the goal at 100%');
   expect((await page.locator('.extra-list').innerText()).includes('minutes'), 'the extra number is in the report');
   await page.screenshot({ path: SHOTS + '/kinds-event-report.png', fullPage: true }); await fits(page, 'the training report');
@@ -93,7 +93,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await page.click(`[data-act=day][data-key="${d}"]`); await page.fill('#dayval', '1'); await page.fill('#daynote', name); await page.click('form[data-form=setday] button[type=submit]');
   }
   await page.click('[data-tab=today]'); await page.click('[data-act=report]'); await page.waitForSelector('.report-hero');
-  expect((await page.locator('.page-title').innerText()) === 'Completion report', 'five of five is a completion report');
+  expect((await page.locator('.page-title').innerText()) === 'Completion Report', 'five of five is a completion report');
   expect((await page.locator('main').innerText()).includes('Quandary Peak'), 'the report lists each one by name');
   await page.screenshot({ path: SHOTS + '/kinds-count-report.png', fullPage: true }); await fits(page, 'the count report');
   for (const kind of ['certificate', 'record']) {
