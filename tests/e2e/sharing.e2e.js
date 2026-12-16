@@ -49,7 +49,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   const link = await sam.inputValue('.linkbox input');
   expect(/\?join=[0-9a-f]+$/.test(link), 'invite link created');
   const shared = await sam.evaluate(() => window.__shared);
-  expect(shared && shared.url === link && shared.text === 'Sam has invited you to join their deadline: 100K push-ups', 'Invite opens the share sheet with: ' + (shared && shared.text));
+  expect(shared && shared.url === link && shared.text === 'Sam has invited you to join a goal:\n\n100K push-ups by Dec 31, 2027\n', 'Invite opens the share sheet with: ' + JSON.stringify(shared && shared.text));
   expect(await sam.locator('[data-cloud=invite][data-role=viewer][data-g]').count() === 0, 'there is no watch-only invite on a goal');
   await sam.screenshot({ path: SHOTS + '/share-invite.png' });
 

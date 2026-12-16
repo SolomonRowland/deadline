@@ -357,9 +357,9 @@
   function inviteNote() {
     var inv = C.joinInfo, what;
     if (!inv) what = 'You\'ve been invited to a goal.';
-    else if (inv.account) what = '<b>' + esc(inv.owner) + '</b> invited you to see all their goals.';
+    else if (inv.account) what = '<b>' + esc(inv.owner) + '</b> invited you to see every goal on the account.';
     else if (inv.role === 'viewer') what = '<b>' + esc(inv.owner) + '</b> invited you to watch <b>' + esc(inv.deadline || 'a goal') + '</b>.';
-    else what = '<b>' + esc(inv.owner) + '</b> invited you to take on <b>' + esc(inv.deadline || 'a goal') + '</b> with them.';
+    else what = '<b>' + esc(inv.owner) + '</b> invited you to take on <b>' + esc(inv.deadline || 'a goal') + '</b> together.';
     return '<section class="card soft"><p>' + what + ' ' + (C.auth.mode === 'up' ? 'Create an account to join.' : 'Sign in to join.') + '</p></section>';
   }
   // Laid out like RP Manager's sign-in: logo on top, one form, a Create account / Sign in switch and one big button.
@@ -589,12 +589,16 @@
       ' <button class="link" data-cloud="copy" data-url="' + esc(appUrl() + '?join=' + invite.code) + '">Copy</button>' +
       ' <button class="link danger" data-cloud="cancel-invite" data-code="' + esc(invite.code) + '">Cancel</button></p>';
   }
-  // What goes with the link in the share sheet: "Sam has invited you to join their deadline: 100,000 Push-Ups".
+  // What goes with the link in the share sheet:
+  //   Sam Lee has invited you to join a goal:
+  //
+  //   100K Push-Ups by Dec 31, 2027
   function shareText() {
     var link = C.inviteLink || {}, who = ((C.user && C.profiles[C.user.id]) || {}).name || 'A friend';
     var goal = C.app.state().goals.filter(function (g) { return g.id === link.goalId; })[0];
-    if (!goal) return who + ' has invited you to see their goals on Deadline';
-    return who + ' has invited you to ' + (link.role === 'viewer' ? 'follow' : 'join') + ' their deadline' + (goal.name ? ': ' + goal.name : '');
+    if (!goal) return who + ' has invited you to follow along on Deadline.';
+    var by = D.fmt.shortDate(goal.end) + ', ' + String(goal.end).slice(0, 4);
+    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + ' by ' + by + '\n';
   }
   // Open the phone's share sheet (Messages, Mail and so on). Where there isn't one, copy the link instead.
   // If the phone refuses because the tap was too long ago, the Share button under the link still works.
@@ -626,7 +630,7 @@
         '<p class="muted small">Invite someone to do this goal alongside you, each with your own count. Tap Invite and send the link by text or email.</p>' +
         '<div class="btns"><button class="primary" data-cloud="invite" data-g="' + g.id + '" data-role="participant">Invite</button></div>';
     } else if (g.role === 'account') {
-      h += '<p class="muted small">You can see this because ' + esc(nameOf(g.ownerId)) + ' shared their account with you.</p>' +
+      h += '<p class="muted small">You can see this because ' + esc(nameOf(g.ownerId)) + ' shared an account with you.</p>' +
         '<div class="btns"><button class="primary" data-cloud="join" data-g="' + g.id + '">Join In and Do It Too</button></div>';
     } else {
       h += '<div class="btns"><button class="link danger" data-cloud="leave" data-g="' + g.id + '">Leave This Goal</button></div>';
