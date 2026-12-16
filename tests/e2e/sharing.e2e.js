@@ -49,7 +49,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   const link = await sam.inputValue('.linkbox input');
   expect(/\?join=[0-9a-f]+$/.test(link), 'invite link created');
   const shared = await sam.evaluate(() => window.__shared);
-  expect(shared && shared.url === link && shared.text === 'Sam has invited you to join a goal:\n\n100K push-ups by Dec 31, 2027\n', 'Invite opens the share sheet with: ' + JSON.stringify(shared && shared.text));
+  expect(shared && shared.url === link && shared.text === 'Sam has invited you to join a goal:\n\n100K push-ups\n100,000 push-ups by Dec 31, 2027\n', 'Invite opens the share sheet with: ' + JSON.stringify(shared && shared.text));
   expect(await sam.locator('[data-cloud=invite][data-role=viewer][data-g]').count() === 0, 'there is no watch-only invite on a goal');
   await sam.screenshot({ path: SHOTS + '/share-invite.png' });
 
@@ -59,7 +59,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await sam.evaluate(() => { window.__shared = null; });
   await sam.click('.card [data-cloud=invite]'); await sam.waitForSelector('.linkbox input');
   const shared2 = await sam.evaluate(() => window.__shared);
-  expect(shared2 && /has invited you to join a goal:\n\n100K push-ups by Dec 31, 2027/.test(shared2.text), 'Invite from Settings opens the share sheet for that goal');
+  expect(shared2 && /has invited you to join a goal:\n\n100K push-ups\n100,000 push-ups by Dec 31, 2027/.test(shared2.text), 'Invite from Settings opens the share sheet for that goal');
   await sam.screenshot({ path: SHOTS + '/share-from-settings.png' });
 
   // Alex opens the link, signs up, and lands in the deadline

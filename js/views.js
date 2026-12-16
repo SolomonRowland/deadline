@@ -63,7 +63,7 @@
   // ---------- frame ----------
   function header(goal) {
     var endYear = E.parts(E.keyToDay(goal.end)).y;
-    return '<header class="top">' + laserCopy() + '<div class="top-row">' + brand() +
+    return '<header class="top"><div class="chrome-clip">' + laserCopy() + '</div><div class="top-row">' + brand() +
       '<button class="gear' + (S.ui.tab === 'settings' ? ' on' : '') + '" data-act="tab" data-tab="settings" aria-label="' + (S.ui.update ? 'Settings, update ready' : 'Settings') + '">' + icon('gear') + (S.ui.update ? '<span class="gear-dot"></span>' : '') + '</button></div>' +
       '<button class="goal-switch" data-act="switch" aria-label="Switch goal">' +
       '<span class="goal-name">' + esc(goal.name || 'My deadline') + ' <span class="caret">▾</span></span>' +

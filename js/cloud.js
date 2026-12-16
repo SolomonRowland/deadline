@@ -592,13 +592,14 @@
   // What goes with the link in the share sheet:
   //   Sam Lee has invited you to join a goal:
   //
-  //   100K Push-Ups by Dec 31, 2027
+  //   100K Push-Ups
+  //   100,000 push-ups by Dec 31, 2027
   function shareText() {
     var link = C.inviteLink || {}, who = ((C.user && C.profiles[C.user.id]) || {}).name || 'A friend';
     var goal = C.app.state().goals.filter(function (g) { return g.id === link.goalId; })[0];
     if (!goal) return who + ' has invited you to follow along on Deadline.';
-    var by = D.fmt.shortDate(goal.end) + ', ' + String(goal.end).slice(0, 4);
-    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + ' by ' + by + '\n';
+    var F = D.fmt, by = F.shortDate(goal.end) + ', ' + String(goal.end).slice(0, 4);
+    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + '\n' + F.num(+goal.target) + ' ' + F.unit(goal) + ' by ' + by + '\n';
   }
   // Open the phone's share sheet (Messages, Mail and so on). Where there isn't one, copy the link instead.
   // If the phone refuses because the tap was too long ago, the Share button under the link still works.
