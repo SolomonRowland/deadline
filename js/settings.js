@@ -3,9 +3,11 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.9';
+  var APP_VERSION = '2.10';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.10', items: ['Sub-deadline cards add up: done plus to go always equals the total, and days left and the daily number are from right now.',
+      'The Calendar and Goals tabs are all red when selected.'] },
     { v: '2.9', items: ['Titles, labels and buttons are capitalized, and there\'s a new tagline.',
       'Sharing an invite now says who invited you and to which goal.'] },
     { v: '2.8', items: ['Finishing a goal now offers your completion report or Extend the goal, instead of Keep going.',

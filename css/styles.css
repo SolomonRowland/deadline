@@ -109,9 +109,9 @@ p { margin: .5em 0; }
 .tabs .on { color: var(--laser); }
 /* The selected tab is red with white details, like the logo: the D, the target's middle ring, the calendar's rings and day. */
 .tabs .on .icon { filter: drop-shadow(0 0 4px var(--glow-soft)); }
-.tabs .on .icon .hi { stroke: var(--text); }
+/* Only the DL mark keeps its white centre; the Calendar and Goals icons are all red when selected. */
 .icon .hi-fill { fill: currentColor; stroke: none; }
-.tabs .on .icon .hi-fill { fill: var(--text); }
+
 .mark-tip { fill: var(--tip); }
 .mark-d { fill: var(--text); }
 .mark-core { stroke: none; }
@@ -548,3 +548,4 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .delete-card { border-color: var(--bad); }
 .moment-next { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .moment-next .link { align-self: center; padding: 6px 12px; color: var(--muted); }
+.carried { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }

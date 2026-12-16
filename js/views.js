@@ -211,6 +211,10 @@
     }).join('') + '</div>';
   }
 
+  // "3 active days left after today" once today's number is done, "4 active days left, counting today" before.
+  function periodDays(p) {
+    return F.plural(p.leftNow, 'active day') + ' left' + (p.todayCounts ? ', counting today' : ' after today');
+  }
   function periodCard(s, p, index) {
     // The deadline and your own checkpoints are running totals from day one; the rest cover their own dates.
     var running = p.kind === 'final' || p.kind === 'custom';
@@ -220,10 +224,11 @@
     if (p.met) line = '<b class="good-t">Covered.</b> Anything extra counts toward what\'s next.';
     else if (p.activeLeft <= 0) line = num(p.need) + ' still owed. It rolls into the next checkpoint.';
     else if (s.kind === 'count') line = '<b>' + num(p.need) + '</b> to go by ' + esc(F.shortDate(p.endKey));
-    else line = '<b>' + num(p.need) + '</b> to go · ' + F.plural(p.activeLeft, 'active day') + ' left · <b>' + num(p.pace) + '/day</b>';
+    else line = '<b>' + num(p.need) + '</b> to go · ' + periodDays(p) + ' · <b>' + num(p.paceNow) + ' a day</b>' +
+      (p.carried > 0 ? '<span class="carried">Includes ' + num(p.carried) + ' carried over from earlier.</span>' : '');
     return '<section class="card period" data-act="period" data-index="' + index + '" role="button" tabindex="0">' +
       '<div class="card-head"><h3>' + esc(p.name) + '</h3><span class="muted small">' + esc(range) + ' ›</span></div>' +
-      '<div class="period-nums"><span class="n">' + num(shown) + '</span><span class="muted"> / ' + num(Math.round(outOf)) + (running ? '' : ' this period') + '</span></div>' +
+      '<div class="period-nums"><span class="n">' + num(shown) + '</span><span class="muted"> of ' + num(Math.round(outOf)) + '</span></div>' +
       bar(outOf ? shown / outOf * 100 : 100, p.met) + '<p class="period-line">' + line + '</p></section>';
   }
 
@@ -682,8 +687,8 @@
       '<div class="period-nums"><span class="n">' + num(shown) + '</span><span class="muted"> / ' + num(Math.round(outOf)) + ' ' + esc(F.unit(view)) + '</span></div>' +
       bar(outOf ? shown / outOf * 100 : 100, p.met, true) +
       '<div class="stats"><div><b>' + F.short(p.need) + '</b><span>still to go</span></div>' +
-      '<div><b>' + num(p.activeLeft) + '</b><span>active days left</span></div>' +
-      '<div><b>' + (p.met ? '✓' : num(p.pace)) + '</b><span>' + (p.met ? 'covered' : 'per day') + '</span></div></div>' +
+      '<div><b>' + num(p.leftNow) + '</b><span>active days left' + (p.todayCounts ? ', with today' : ' after today') + '</span></div>' +
+      '<div><b>' + (p.met ? '✓' : num(p.paceNow)) + '</b><span>' + (p.met ? 'covered' : 'a day') + '</span></div></div>' +
       '<ul class="day-rows">' + rows + '</ul>' + (trimmed ? '<p class="muted small">Showing the days around today. The Calendar tab has every day.</p>' : ''));
   }
 

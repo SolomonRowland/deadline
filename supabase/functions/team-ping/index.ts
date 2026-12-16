@@ -353,15 +353,33 @@ import webpush from 'npm:web-push@3.6.7';
     var previous = checkpointOn(plan, startDay - 1);
     var doneBefore = doneThrough(plan, today - 1), doneNow = doneThrough(plan, today);
     var daysLeft = activeBetween(plan, today, endDay);
+    // Everything shown is rounded the same way, so "done" plus "to go" always equals the period's number.
+    var whole = function (x) { return plan.decimals ? Math.round(x * 10) / 10 : Math.round(x); };
+    var goalAt = whole(cum), planned = Math.max(0, goalAt - (previous ? whole(previous.cum) : 0));
+    var doneIn = doneNow - doneThrough(plan, startDay - 1), need = Math.max(0, whole(goalAt - doneNow));
+    // "Days left" and "a day" are from right now: once today's number is done, today no longer counts.
+    var todayOpen = today >= plan.start && isActive(plan, today) && doneNow - doneBefore < targetOn(plan, today) - EPS;
+    var leftNow = todayOpen ? daysLeft : activeBetween(plan, today + 1, endDay);
+    if (leftNow <= 0 && need > 0 && daysLeft > 0) { leftNow = daysLeft; todayOpen = true; }
+    // Part-way through today: finish today's number first, then split the rest over the days after it,
+    // so this matches the ring on the Today card.
+    var afterToday = activeBetween(plan, today + 1, endDay);
+    var leftToday = todayOpen && today >= plan.start ? Math.max(0, targetOn(plan, today) - (doneNow - doneBefore)) : 0;
+    var paceNow = leftNow <= 0 ? 0 : todayOpen && afterToday > 0 && doneNow > doneBefore ? roundUp(plan, Math.max(0, need - leftToday) / afterToday)
+      : roundUp(plan, need / leftNow);
     return {
       kind: kind, name: name, startDay: startDay, endDay: endDay, startKey: dayToKey(startDay), endKey: dayToKey(endDay),
       cum: cum,                                                  // running total owed by the end of the period
-      planned: Math.max(0, cum - (previous ? previous.cum : 0)), // the period's own share of the goal
-      doneIn: doneNow - doneThrough(plan, startDay - 1),         // logged inside the period
-      need: roundUp(plan, cum - doneNow),                        // still to go, including anything carried in
+      planned: planned,                                          // the period's own share of the goal
+      doneIn: doneIn,                                            // logged inside the period
+      need: need,                                                // still to go, including anything carried in
+      carried: Math.max(0, whole(need - Math.max(0, planned - doneIn))), // the part of `need` owed from before this period
       activeLeft: daysLeft,                                      // active days left, counting today
-      pace: daysLeft > 0 ? roundUp(plan, (cum - doneBefore) / daysLeft) : 0,
-      met: doneNow >= cum - EPS
+      pace: daysLeft > 0 ? roundUp(plan, (cum - doneBefore) / daysLeft) : 0, // this morning's number per day
+      leftNow: leftNow,                                          // active days still to work on
+      todayCounts: todayOpen,                                    // is today one of them?
+      paceNow: paceNow,                                          // what's left, split over those days
+      met: doneNow >= goalAt - EPS
     };
   }
 

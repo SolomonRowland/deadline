@@ -267,3 +267,24 @@ test('a count goal has no daily target and says when the next one is due', () =>
   assert.strictEqual(E.summary(g, '2027-05-01').overdue, true);
   assert.strictEqual(Object.values(s.targets).every((t) => t === 0), true);
 });
+
+test('a sub-deadline card adds up: done plus to go equals its total, counted from right now', () => {
+  const goal = { id: 'g', name: 'Push-Up Prep', unit: '', target: 517, start: '2026-12-15', end: '2026-12-31', cadences: [{ type: 'weekly' }],
+    weekStart: 1, custom: [], offDays: [0, 6], catchUp: 'spread', restDays: {}, logs: {} };
+  let week = E.summary(goal, '2026-12-15').periods[0];
+  assert.deepStrictEqual([week.planned, week.need, week.leftNow, week.todayCounts, week.paceNow], [159, 159, 4, true, 40]);
+  goal.logs['2026-12-15'] = 40; // today's number done: today no longer counts as a day left
+  week = E.summary(goal, '2026-12-15').periods[0];
+  assert.deepStrictEqual([week.doneIn, week.need, week.leftNow, week.todayCounts, week.paceNow], [40, 119, 3, false, 40]);
+  assert.strictEqual(week.doneIn + week.need, week.planned);
+  goal.logs['2026-12-15'] = 25; // part-way through today: the daily number still matches the ring
+  week = E.summary(goal, '2026-12-15').periods[0];
+  assert.deepStrictEqual([week.need, week.leftNow, week.todayCounts, week.paceNow], [134, 4, true, 40]);
+  // Behind from last week: the extra is named as carried over, and every week's share sums to the goal.
+  goal.logs = { '2026-12-15': 40, '2026-12-16': 40, '2026-12-17': 10 };
+  week = E.summary(goal, '2026-12-21').periods[0];
+  assert.strictEqual(week.carried, 69);
+  assert.strictEqual(week.need, week.planned - week.doneIn + week.carried);
+  const shares = ['2026-12-15', '2026-12-21', '2026-12-28'].map(d => E.summary(goal, d).periods[0].planned);
+  assert.strictEqual(shares.reduce((a, b) => a + b, 0), 517);
+});
