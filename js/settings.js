@@ -3,9 +3,11 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.13';
+  var APP_VERSION = '2.14';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.14', items: ['Fixed: a fast scroll on iPhone could drag the bottom tab bar up the screen.',
+      'Nothing scrolls under the clock and battery at the top anymore.'] },
     { v: '2.13', items: ['Sharing a goal is one Invite button that opens your phone\'s share sheet. The watch-only invite is gone.'] },
     { v: '2.12', items: ['Settings starts with Account, then Notifications, Appearance and Backup. Sharing and Quick-Add Buttons are on each goal\'s page under the Goals tab.',
       'The background lines are reshaped so each one stands on its own.'] },
