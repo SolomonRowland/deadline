@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.10';
+  var APP_VERSION = '2.11';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.11', items: ['A new laser line on the right side of the background, and the straight line across the middle is gone.'] },
     { v: '2.10', items: ['Sub-deadline cards add up: done plus to go always equals the total, and days left and the daily number are from right now.',
       'The Calendar and Goals tabs are all red when selected.'] },
     { v: '2.9', items: ['Titles, labels and buttons are capitalized, and there\'s a new tagline.',

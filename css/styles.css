@@ -78,7 +78,6 @@ p { margin: .5em 0; }
 .lasers path { fill: none; stroke: var(--laser); stroke-width: 1.6; stroke-linecap: round; }
 .lasers .thin { stroke-width: .7; opacity: .55; }
 .lasers .glow { stroke-width: 7; opacity: .55; filter: url(#glw); }
-.lasers .horizon { stroke-width: .6; opacity: .16; }
 .ribbon { opacity: var(--ribbon); }
 
 /* The thin line up the left edge that fills with the whole deadline. */
