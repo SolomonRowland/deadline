@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.18';
+  var APP_VERSION = '2.19';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.19', items: ['The laser lines carry on faintly under the header and the tab bar.'] },
     { v: '2.18', items: ['The soft bounce at the top and bottom of the page is back.'] },
     { v: '2.17', items: ['Share a Goal in Settings: pick one of your goals and tap Invite.'] },
     { v: '2.16', items: ['Fixed: after typing a number on iPhone, the bottom tab bar could stay stuck partway up the screen.'] },

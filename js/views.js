@@ -63,16 +63,25 @@
   // ---------- frame ----------
   function header(goal) {
     var endYear = E.parts(E.keyToDay(goal.end)).y;
-    return '<header class="top"><div class="top-row">' + brand() +
+    return '<header class="top">' + laserCopy() + '<div class="top-row">' + brand() +
       '<button class="gear' + (S.ui.tab === 'settings' ? ' on' : '') + '" data-act="tab" data-tab="settings" aria-label="' + (S.ui.update ? 'Settings, update ready' : 'Settings') + '">' + icon('gear') + (S.ui.update ? '<span class="gear-dot"></span>' : '') + '</button></div>' +
       '<button class="goal-switch" data-act="switch" aria-label="Switch goal">' +
       '<span class="goal-name">' + esc(goal.name || 'My deadline') + ' <span class="caret">▾</span></span>' +
       '<span class="goal-sub">' + num(+goal.target) + ' ' + esc(F.unit(goal)) + ' by ' + esc(F.shortDate(goal.end)) + ', ' + endYear + '</span>' +
       '</button></header>';
   }
+  // A copy of the background laser lines for the header and tab bar (see .chrome-fx in the styles).
+  var chromeFx = null;
+  function laserCopy() {
+    if (chromeFx === null) {
+      var src = document.querySelector('.fx .lasers');
+      chromeFx = src ? '<div class="chrome-fx" aria-hidden="true">' + src.outerHTML.replace(/id="glw"/, 'id="glw2"').replace(/url\(#glw\)/g, 'url(#glw2)') + '</div>' : '';
+    }
+    return chromeFx;
+  }
   function nav(tab) {
     var tabs = [['today', 'Today', logoMark()], ['calendar', 'Calendar', icon('calendar')], ['goals', 'Goals', icon('target')]];
-    return '<nav class="tabs">' + tabs.map(function (t) {
+    return '<nav class="tabs">' + laserCopy() + tabs.map(function (t) {
       return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-tab="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></button>';
     }).join('') + '</nav>';
   }
