@@ -3,9 +3,11 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.11';
+  var APP_VERSION = '2.12';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.12', items: ['Settings starts with Account, then Notifications, Appearance and Backup. Sharing and Quick-Add Buttons are on each goal\'s page under the Goals tab.',
+      'The background lines are reshaped so each one stands on its own.'] },
     { v: '2.11', items: ['A new laser line on the right side of the background, and the straight line across the middle is gone.'] },
     { v: '2.10', items: ['Sub-deadline cards add up: done plus to go always equals the total, and days left and the daily number are from right now.',
       'The Calendar and Goals tabs are all red when selected.'] },
@@ -64,14 +66,11 @@
 
   // ---------- the Settings list ----------
   function list(goal) {
-    var deadlineRows = [];
-    deadlineRows.push(row('people', 'people', 'People and Sharing', D.cloud.peopleLine(goal)));
-    if (S.canLog(goal)) deadlineRows.push(row('quick', 'plus', 'Quick-Add Buttons', quickButtons(goal).map(function (n) { return '+' + F.num(n); }).join('  ')));
+    // Goal-specific pages (People and Sharing, Quick-Add Buttons) live on the goal's own page under the Goals tab.
     return '<h1 class="page-title">Settings</h1>' + updateCard() +
-      group(esc(goal.name || 'This goal'), deadlineRows) +
       group('Preferences', [
-        row('notifications', 'bell', 'Notifications', notifyLine()),
         row('account', 'user', 'Account', D.cloud.statusLine()),
+        row('notifications', 'bell', 'Notifications', notifyLine()),
         row('appearance', 'look', 'Appearance', themeName()),
         row('backup', 'save', 'Backup', D.cloud.user ? 'Saved in your account' : 'Save or restore a copy')
       ]) +
