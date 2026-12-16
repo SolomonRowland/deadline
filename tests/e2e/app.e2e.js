@@ -143,7 +143,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   // Settings (gear) and each page
   await page.click('.gear'); await page.waitForSelector('.set-row');
   await shot('a8-settings'); await noOverflow('Settings');
-  expect((await page.locator('.set-row b').allInnerTexts()).join(',') === 'Account,Notifications,Appearance,Backup,Help Center,About', 'Settings lists Account first and has no goal rows');
+  expect((await page.locator('.set-row b').allInnerTexts()).join(',') === 'Account,Notifications,Share a Goal,Appearance,Backup,Help Center,About', 'Settings lists Account first and has no goal rows');
   for (const name of ['account', 'notifications', 'backup', 'about']) {
     await page.click(`[data-page=${name}]`); await page.waitForSelector('.page-head');
     await shot('a9-' + name); await noOverflow('Settings ' + name);

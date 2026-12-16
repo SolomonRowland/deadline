@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.16';
+  var APP_VERSION = '2.17';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.17', items: ['Share a Goal in Settings: pick one of your goals and tap Invite.'] },
     { v: '2.16', items: ['Fixed: after typing a number on iPhone, the bottom tab bar could stay stuck partway up the screen.'] },
     { v: '2.15', items: ['Invite messages read: (your name) has invited you to join a goal, then the goal and its deadline date.'] },
     { v: '2.14', items: ['Smoother bottom tab bar on iPhone.',
@@ -76,6 +77,7 @@
       group('Preferences', [
         row('account', 'user', 'Account', D.cloud.statusLine()),
         row('notifications', 'bell', 'Notifications', notifyLine()),
+        row('share', 'people', 'Share a Goal', 'Invite someone to one of your goals'),
         row('appearance', 'look', 'Appearance', themeName()),
         row('backup', 'save', 'Backup', D.cloud.user ? 'Saved in your account' : 'Save or restore a copy')
       ]) +
@@ -86,7 +88,7 @@
   }
 
   // ---------- pages ----------
-  var TITLES = { people: 'People and Sharing', notifications: 'Notifications', quick: 'Quick-Add Buttons', account: 'Account',
+  var TITLES = { share: 'Share a Goal', people: 'People and Sharing', notifications: 'Notifications', quick: 'Quick-Add Buttons', account: 'Account',
     appearance: 'Appearance', backup: 'Backup', help: 'Help Center', about: 'About' };
 
   // ---------- quick-add buttons ----------
@@ -186,7 +188,8 @@
   // One Settings page with its back button. `goal` is the deadline on screen.
   function page(goal) {
     var name = S.ui.page, inGuide = name === 'help' && S.ui.guide;
-    var body = name === 'people' ? D.cloud.peoplePage(goal)
+    var body = name === 'share' ? D.cloud.sharePage(goal)
+      : name === 'people' ? D.cloud.peoplePage(goal)
       : name === 'notifications' ? notificationsPage(goal)
       : name === 'quick' ? quickPage(goal)
       : name === 'account' ? D.cloud.accountPage()

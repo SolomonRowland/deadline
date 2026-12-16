@@ -53,6 +53,15 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   expect(await sam.locator('[data-cloud=invite][data-role=viewer][data-g]').count() === 0, 'there is no watch-only invite on a goal');
   await sam.screenshot({ path: SHOTS + '/share-invite.png' });
 
+  // Settings > Share a Goal: pick the goal and Invite
+  await sam.click('[data-tab=settings]'); await sam.click('[data-page=share]');
+  expect(await sam.locator('[data-cloud=share-pick]').count() === 1 && await sam.locator('[data-cloud=share-pick].cur').count() === 1, 'Share a Goal lists the goal and has it picked');
+  await sam.evaluate(() => { window.__shared = null; });
+  await sam.click('.card [data-cloud=invite]'); await sam.waitForSelector('.linkbox input');
+  const shared2 = await sam.evaluate(() => window.__shared);
+  expect(shared2 && /has invited you to join a goal:\n\n100K push-ups by Dec 31, 2027/.test(shared2.text), 'Invite from Settings opens the share sheet for that goal');
+  await sam.screenshot({ path: SHOTS + '/share-from-settings.png' });
+
   // Alex opens the link, signs up, and lands in the deadline
   const alex = await phone('alex');
   await alex.goto(link);

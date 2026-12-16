@@ -99,7 +99,7 @@
       { id: 'share', title: 'Invite People to a Goal', summary: 'Do a goal together, each with your own count.',
         steps: [
           'Sign in: tap the gear at the top right, then Account.',
-          'Open the goal on the Goals tab, then People and Sharing.',
+          'Tap the gear, then Share a Goal, and pick the goal. Or open the goal on the Goals tab, then People and Sharing.',
           'Tap Invite. Your phone\'s share sheet opens.',
           'Pick Messages, Mail or any other app and send it. The link works once and lasts 14 days.',
           'When they join, a Team board appears on the Today tab. Tap a name to see that person\'s days.'

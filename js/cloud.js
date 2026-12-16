@@ -652,6 +652,23 @@
     }
     return h;
   }
+  // Settings > Share a Goal: pick one goal you own, then Invite opens the share sheet.
+  function sharePage(current) {
+    if (!C.enabled || !C.user) return accountPage();
+    var mine = C.app.state().goals.filter(function (g) { return g.ownerId === C.user.id; });
+    if (!mine.length) return '<section class="card"><h2>Nothing to Share Yet</h2><p class="muted">Add a goal on the Goals tab, then come back here to invite someone to it.</p></section>';
+    if (!mine.some(function (g) { return g.id === C.shareGoal; })) C.shareGoal = current && current.ownerId === C.user.id ? current.id : mine[0].id;
+    var F = D.fmt;
+    return '<h2 class="group">Pick a Goal</h2><section class="rows">' + mine.map(function (g) {
+      var on = g.id === C.shareGoal;
+      return '<button class="set-row' + (on ? ' cur' : '') + '" data-cloud="share-pick" data-g="' + g.id + '" aria-pressed="' + on + '">' +
+        '<span class="set-text"><b>' + esc(g.name || 'My Goal') + '</b><span>' + esc(F.num(+g.target) + ' ' + F.unit(g) + ' by ' + F.shortDate(g.end) + ', ' + String(g.end).slice(0, 4)) + '</span></span>' +
+        '<span class="pick-dot' + (on ? ' on' : '') + '"></span></button>';
+    }).join('') + '</section>' +
+      '<section class="card">' + inviteLinkBox(C.shareGoal) +
+      '<p class="muted small">They\'ll do this goal alongside you, each with your own count. Tap Invite and send the link by text or email.</p>' +
+      '<div class="btns"><button class="primary" data-cloud="invite" data-g="' + C.shareGoal + '" data-role="participant">Invite</button></div></section>';
+  }
   function peoplePage(g) {
     if (!C.enabled || !C.user) return accountPage();
     return deadlinePeople(g) + accountSharing();
@@ -692,6 +709,7 @@
     else if (act === 'delete-cancel') { C.deleting = false; C.deleteMsg = ''; C.app.render(); }
     else if (act === 'sync') { Promise.resolve(flush()).then(pull).then(function () { C.app.toast(C.err ? 'Couldn\'t sync just now' : 'Everything is synced'); }); }
     else if (act === 'invite') createInvite(goalId, b.getAttribute('data-role'));
+    else if (act === 'share-pick') { C.shareGoal = goalId; C.inviteLink = null; C.app.render(); }
     else if (act === 'cancel-invite') cancelInvite(b.getAttribute('data-code'));
     else if (act === 'copy') copyLink(b.getAttribute('data-url'));
     else if (act === 'share') {
@@ -719,7 +737,7 @@
 
   D.cloud = {
     init: init, queue: queue, pull: pull, toRow: toRow, nameOf: nameOf, realName: function (uid) { var p = C.profiles[uid || (C.user && C.user.id)]; return (p && p.name) || ''; }, uuid: uuid,
-    needsAuth: needsAuth, renderAuth: renderAuth, accountPage: accountPage, peoplePage: peoplePage,
+    needsAuth: needsAuth, renderAuth: renderAuth, accountPage: accountPage, peoplePage: peoplePage, sharePage: sharePage,
     statusLine: statusLine, peopleLine: peopleLine,
     pushReady: pushReady, pushOn: pushOn, enablePush: enablePush, disablePush: disablePush, savePushPrefs: savePushPrefs, teamPing: teamPing,
     get enabled() { return C.enabled; }, get user() { return C.user; }, get ready() { return C.ready; }

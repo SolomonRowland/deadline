@@ -552,3 +552,5 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .carried { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
 /* A solid strip behind the iPhone status bar, so scrolled content never shows under the clock. */
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 30; pointer-events: none; transform: translateZ(0); }
+.pick-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); }
+.pick-dot.on { border-color: var(--laser); background: radial-gradient(circle, var(--laser) 0 5px, transparent 6px); }
