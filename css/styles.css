@@ -56,8 +56,6 @@ html[data-theme=light] {
 /* ---------- 2. Base ---------- */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
-/* No rubber-band bounce past the top or bottom: on iPhone a fast fling could drag the fixed tab bar along with the page. */
-html, body { overscroll-behavior: none; }
 body { font: 16px/1.4 var(--body); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
