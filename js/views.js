@@ -126,7 +126,7 @@
     var h = '<section class="hero"><div class="kicker">' + (s.train && s.status === 'active' ? 'Week ' + num(s.train.n) + ' of ' + num(s.train.of) + ' · ' + PHASES[s.train.phase]
       : 'Day ' + num(Math.min(s.dayNum, s.totalDays)) + ' of ' + num(s.totalDays)) + '</div>' +
       '<div class="big">' + num(s.done) + '</div><div class="big-sub">' + unit + ' completed</div>' +
-      bar(s.percent, false, true) +
+      bar(s.percent, s.percent >= 100, true) +
       '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go</span></div></section>';
     if (s.status === 'after') {
       return h + '<section class="card"><h2>' + (s.remaining <= 0 ? 'You made it' : 'Deadline passed') + '</h2>' +
@@ -520,7 +520,12 @@
     return '<div class="moment-bg" data-act="moment-close"></div><div class="moment' + (big ? ' milestone' : '') + '" role="status">' +
       (big ? ring(m.percent / 100, '<div class="ring-big">' + m.percent + '%</div>') : '<div class="moment-line"><i></i></div>') +
       '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
-      '<div class="btns"><button class="primary" data-act="moment-close">Keep going</button></div></div>';
+      (m.done
+        // The whole goal is done: offer what comes next instead of "Keep going".
+        ? '<div class="moment-next"><button class="primary" data-act="moment-report">See completion report</button>' +
+          (m.canExtend ? '<button class="ghost" data-act="moment-extend">Extend the goal</button>' : '') +
+          '<button class="link" data-act="moment-close">Close</button></div>'
+        : '<div class="btns"><button class="primary" data-act="moment-close">Keep going</button></div>') + '</div>';
   }
 
   // ---------- deadline form ----------

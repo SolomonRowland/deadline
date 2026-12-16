@@ -34,10 +34,10 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
   expect(await page.locator('.whatsnew').count() === 0, 'closing it hides it');
   await page.reload(); await page.waitForSelector('.card.today');
   expect(await page.locator('.whatsnew').count() === 0, 'and it stays closed');
-  await page.evaluate(() => localStorage.setItem('deadline.seenVersion', '2.5'));
+  const prev = await page.evaluate(() => { const v = Deadline.settings.WHATS_NEW[1].v; localStorage.setItem('deadline.seenVersion', v); return v; });
   await page.reload(); await page.waitForSelector('.whatsnew');
   const news = await page.locator('.whatsnew').textContent();
-  expect(news.includes('Version 2.6') && !news.includes('Version 2.5'), 'the card lists only what came after the version last seen');
+  expect(news.includes('Version ' + version) && !news.includes('Version ' + prev), 'the card lists only what came after the version last seen');
   await page.click('[data-act=news-close]');
 
   served = '99.0';
@@ -107,6 +107,33 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
   await sam.click('form[data-cloud=auth] button[type=submit]'); await sam.waitForTimeout(300);
   expect(await sam.locator('form[data-cloud=auth]').count() === 1, 'the old login no longer works');
   await c2.close();
+
+  // ---------- 2.8: finishing a goal offers the report or extending it ----------
+  const c3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await c3.route('**/js/config.js', r => r.fulfill({ body: "window.DEADLINE_CLOUD = { url: '', key: '', push: '' };", contentType: 'text/javascript' }));
+  const fin = await c3.newPage(); watch(fin, 'finish');
+  await fin.clock.setFixedTime(new Date('2027-02-10T09:00:00'));
+  await fin.addInitScript(g => { if (!localStorage.getItem('deadline.v1')) { g.goals[0].target = 500; localStorage.setItem('deadline.v1', JSON.stringify(g)); localStorage.setItem('deadline.seenVersion', '99'); } }, GOAL);
+  await fin.goto(BASE); await fin.waitForSelector('.log');
+  await fin.fill('#amount', '200'); await fin.click('.log button'); await fin.waitForSelector('.moment');
+  const done = await fin.locator('.moment').innerText();
+  expect(/goal complete/i.test(done) && !/keep going/i.test(done), 'finishing the goal says Goal complete, not Keep going');
+  expect(await fin.locator('.moment [data-act=moment-report]').count() === 1 && await fin.locator('.moment [data-act=moment-extend]').count() === 1, 'it offers the report and extending the goal');
+  expect(await fin.evaluate(() => document.querySelector('.moment').getBoundingClientRect().bottom <= innerHeight), 'the pop-up fits the screen');
+  await fin.waitForTimeout(700);
+  await fin.screenshot({ path: (process.env.SHOTS || '/tmp') + '/goal-complete.png' });
+  await fin.click('[data-act=moment-extend]'); await fin.waitForSelector('#ed');
+  expect(await fin.inputValue('#ed [name=target]') === '500', 'Extend the goal opens that goal for editing');
+  await fin.fill('#ed [name=target]', '1000'); await fin.click('#ed button[type=submit]'); await fin.waitForSelector('.log');
+  expect(/50/.test(await fin.locator('.hero-foot').innerText()), 'after raising the total the goal is running again at 50%');
+  await fin.fill('#amount', '500'); await fin.click('.log button'); await fin.waitForSelector('.moment');
+  await fin.click('[data-act=moment-report]'); await fin.waitForSelector('.report-hero');
+  expect(await fin.locator('.moment').count() === 0 && (await fin.locator('.page-title').innerText()) === 'Completion report', 'See completion report opens the report');
+  const names = await fin.evaluate(() => [Deadline.pdf.fileName({ name: '100,000 Push-Ups', reached: true }, 'certificate'), Deadline.pdf.fileName({ name: 'Run 5k / day: "fast"?', reached: true }, 'record'), Deadline.pdf.fileName({ name: '', reached: false }, 'certificate')]);
+  expect(names[0] === 'Deadline Completion Certificate_100,000 Push-Ups.pdf', 'the certificate file is named ' + names[0]);
+  expect(names[1] === 'Deadline Data Report_Run 5k day fast.pdf', 'the data report file is named ' + names[1]);
+  expect(names[2] === 'Deadline Final Report_Goal.pdf', 'an unfinished goal gets ' + names[2]);
+  await c3.close();
 
   await browser.close();
   if (errs.length) { console.log(errs.join('\n')); throw new Error('page errors'); }

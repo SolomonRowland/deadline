@@ -13,7 +13,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   const errs = [];
   const expect = (ok, what) => { if (!ok) throw new Error('FAIL: ' + what); console.log('ok:', what); };
   // Celebration pop-ups (20% done, a week covered) are closed whenever they get in the way.
-  const watch = (page, name) => { page.addLocatorHandler(page.locator('.moment'), () => page.click('.moment button')); page.on('pageerror', e => errs.push(name + ': ' + e.message)); page.on('console', m => m.type() === 'error' && errs.push(name + ': ' + m.text())); };
+  const watch = (page, name) => { page.addLocatorHandler(page.locator('.moment'), () => page.click('.moment [data-act=moment-close]')); page.on('pageerror', e => errs.push(name + ': ' + e.message)); page.on('console', m => m.type() === 'error' && errs.push(name + ': ' + m.text())); };
   const fits = async (page, where) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), where + ' fits the screen width');
 
   // ---------- one phone, no account ----------

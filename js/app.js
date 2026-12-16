@@ -118,7 +118,8 @@
     var after = E.summary(goal, E.localTodayKey()), crossed = null;
     MILESTONES.forEach(function (m) { if (before.percent < m && after.percent >= m) crossed = m; });
     if (crossed) {
-      return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Deadline reached' : crossed + '% done',
+      return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Goal complete' : crossed + '% done',
+        done: crossed === 100, canExtend: crossed === 100 && S.canEdit(goal) && after.kind !== 'event',
         text: F.num(after.done) + ' of ' + F.num(after.target) + ' ' + F.unit(goal) + (crossed === 100 ? '. You did it.' : '. ' + F.num(after.remaining) + ' to go.') });
     }
     after.periods.forEach(function (p, i) {
@@ -369,6 +370,8 @@
     'push-off': function () { D.cloud.disablePush().then(function () { R.schedule(); toast('Notifications are off on this phone'); render(); }); },
     'quick-reset': function (b, goal) { delete goal.quick; S.save(); ACTIONS.back(); toast('Quick-add buttons reset'); },
     'moment-close': closeMoment,
+    'moment-report': function () { closeMoment(); go({ report: true, sheet: null }); },
+    'moment-extend': function (b, goal) { closeMoment(); ACTIONS.edit(b, goal); toast('Raise the total or move the deadline, then save.'); },
     'recap-close': function (b) {
       var seen = {};
       try { seen = JSON.parse(localStorage.getItem('deadline.recapSeen') || '{}'); } catch (e) { /* start over */ }

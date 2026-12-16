@@ -381,9 +381,11 @@
   }
 
   // ---------- making and saving ----------
+  // "Deadline Completion Certificate_100,000 Push-Ups.pdf" and "Deadline Data Report_100,000 Push-Ups.pdf".
+  // Keeps the goal's name as typed, minus the characters phones and computers don't allow in file names.
   function fileName(r, kind) {
-    var slug = (r.name || 'goal').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'goal';
-    return 'deadline-' + slug + (kind === 'record' ? '-record' : r.reached ? '-certificate' : '-report') + '.pdf';
+    var name = String(r.name || 'Goal').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).trim() || 'Goal';
+    return 'Deadline ' + (kind === 'record' ? 'Data Report' : r.reached ? 'Completion Certificate' : 'Final Report') + '_' + name + '.pdf';
   }
   // kind: 'certificate' | 'record'. Resolves to { blob, name }.
   function make(kind, r, o) {
@@ -410,5 +412,5 @@
     setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 60000);
   }
 
-  D.pdf = { ready: ready, make: make, save: save };
+  D.pdf = { ready: ready, make: make, save: save, fileName: fileName };
 })();

@@ -3,9 +3,12 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.7';
+  var APP_VERSION = '2.8';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.8', items: ['Finishing a goal now offers your completion report or Extend the goal, instead of Keep going.',
+      'PDFs are named Deadline Completion Certificate and Deadline Data Report, followed by the goal\'s name.',
+      'A finished goal, week or month turns its whole progress line green.'] },
     { v: '2.7', items: ['A red dot on the gear when a new version is ready. Tap Update in Settings to get it.',
       'Pictures in the Help Center guides.', 'Delete my account, under Settings then Account.'] },
     { v: '2.6', items: ['All goals today: one card on Today with every goal you have running.',
@@ -24,7 +27,8 @@
     var seen = null;
     try { seen = localStorage.getItem(SEEN); } catch (e) { return; }
     if (!seen && !hasGoals) { markSeen(); return; }
-    if (seen !== APP_VERSION) S.ui.whatsNew = seen || '0';
+    if (seen && !newer(APP_VERSION, seen)) { if (seen !== APP_VERSION) markSeen(); return; }
+    S.ui.whatsNew = seen || '0';
   }
   function markSeen() { S.ui.whatsNew = null; try { localStorage.setItem(SEEN, APP_VERSION); } catch (e) { /* this visit only */ } }
   function newsList(since) {
