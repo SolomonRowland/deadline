@@ -81,6 +81,15 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
       const ed = await page.evaluate(() => { const m = Deadline.scroller(); return !!m; });
       expect(ed, 'the app knows its scrolling part');
     }
+    // Installed on the home screen: same result, measured by the full screen height.
+    // (This browser can't pretend to be installed, so the installed-app rules are switched on by hand.)
+    await page.click('.tabs [data-tab=today]'); await page.waitForSelector('.card.today');
+    const rules = await page.evaluate(() => { let n = 0; for (const sheet of document.styleSheets) for (const r of sheet.cssRules) if (r.media && /display-mode: standalone/.test(r.media.mediaText)) { const st = document.createElement('style'); st.textContent = [...r.cssRules].map(x => x.cssText).join('\n'); document.head.appendChild(st); n += r.cssRules.length; } return n; });
+    expect(rules >= 5, tag + ': installed-app rules switched on (' + rules + ')');
+    pinned(await bars(), 'as an installed app');
+    await page.click('.goal-switch'); await page.waitForSelector('.sheet');
+    expect(await page.evaluate(() => Math.abs(document.querySelector('.sheet').getBoundingClientRect().bottom - innerHeight) < 0.5), tag + ': a sheet sits on the bottom edge as an installed app');
+    await page.screenshot({ path: SHOTS + '/standalone-sheet-' + tag + '.png' });
     await ctx.close();
   }
   expect(errs.length === 0, 'no page errors ' + errs.join(' | '));

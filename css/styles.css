@@ -573,3 +573,16 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .top .chrome-fx { top: 100vh; }
 .tabs .chrome-fx { bottom: 0; }
 .chrome-fx svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* Installed on an iPhone home screen, "top to bottom" of the page comes out shorter than the screen by the height
+   of the status bar, which left a blank band under the tab bar. The full screen height (lvh) is right there, so
+   the app, and everything pinned to the bottom, is measured from the top with it instead. */
+@media (display-mode: standalone) {
+  body { bottom: auto; height: 100vh; height: 100lvh; }
+  #app { bottom: auto; height: 100vh; height: 100lvh; }
+  .sheet, .savebar { bottom: auto; top: 100vh; top: 100lvh; transform: translateY(-100%); animation: none; }
+  .sheet-bg, .moment-bg { bottom: auto; height: 100vh; height: 100lvh; }
+  #toast { bottom: auto; top: calc(100vh - 84px - var(--safe-b)); top: calc(100lvh - 84px - var(--safe-b)); transform: translateY(-100%); }
+  #rail { bottom: auto; height: calc(100vh - 172px - var(--safe-t) - var(--safe-b)); height: calc(100lvh - 172px - var(--safe-t) - var(--safe-b)); }
+  .moment { top: 50vh; top: 50lvh; }
+}
