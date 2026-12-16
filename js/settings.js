@@ -3,11 +3,12 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.15';
+  var APP_VERSION = '2.16';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.16', items: ['Fixed: after typing a number on iPhone, the bottom tab bar could stay stuck partway up the screen.'] },
     { v: '2.15', items: ['Invite messages read: (your name) has invited you to join a goal, then the goal and its deadline date.'] },
-    { v: '2.14', items: ['Fixed: a fast scroll on iPhone could drag the bottom tab bar up the screen.',
+    { v: '2.14', items: ['Smoother bottom tab bar on iPhone.',
       'Nothing scrolls under the clock and battery at the top anymore.'] },
     { v: '2.13', items: ['Sharing a goal is one Invite button that opens your phone\'s share sheet. The watch-only invite is gone.'] },
     { v: '2.12', items: ['Settings starts with Account, then Notifications, Appearance and Backup. Sharing and Quick-Add Buttons are on each goal\'s page under the Goals tab.',

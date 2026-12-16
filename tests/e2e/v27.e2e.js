@@ -108,6 +108,21 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
   expect(await sam.locator('form[data-cloud=auth]').count() === 1, 'the old login no longer works');
   await c2.close();
 
+  // ---------- 2.16: the tab bar is put back in place after the keyboard closes ----------
+  const c4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await c4.route('**/js/config.js', r => r.fulfill({ body: "window.DEADLINE_CLOUD = { url: '', key: '', push: '' };", contentType: 'text/javascript' }));
+  const kb = await c4.newPage(); watch(kb, 'keyboard');
+  await kb.clock.setFixedTime(new Date('2027-02-10T09:00:00'));
+  await kb.addInitScript(g => { localStorage.setItem('deadline.v1', JSON.stringify(g)); localStorage.setItem('deadline.seenVersion', '99'); }, GOAL);
+  await kb.goto(BASE); await kb.waitForSelector('.log');
+  await kb.evaluate(() => { window.__settled = 0; const f = Deadline.settleAfterKeyboard; window.scrollTo = (function (orig) { return function () { window.__settled++; return orig.apply(window, arguments); }; })(window.scrollTo); });
+  await kb.focus('#amount'); await kb.fill('#amount', '35'); await kb.click('.log button');
+  await kb.evaluate(() => document.activeElement && document.activeElement.blur()); await kb.waitForTimeout(600);
+  expect(await kb.evaluate(() => window.__settled) >= 1, 'closing the keyboard snaps the page back into place');
+  const bar = await kb.evaluate(() => [Math.round(document.querySelector('.tabs').getBoundingClientRect().bottom), innerHeight, getComputedStyle(document.querySelector('.tabs')).display]);
+  expect(bar[0] === bar[1] && bar[2] !== 'none', 'and the tab bar is shown at the very bottom (' + bar[0] + ' of ' + bar[1] + ')');
+  await c4.close();
+
   // ---------- 2.8: finishing a goal offers the report or extending it ----------
   const c3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await c3.route('**/js/config.js', r => r.fulfill({ body: "window.DEADLINE_CLOUD = { url: '', key: '', push: '' };", contentType: 'text/javascript' }));

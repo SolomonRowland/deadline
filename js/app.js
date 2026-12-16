@@ -514,6 +514,32 @@
     try { el.setSelectionRange(pos, pos); } catch (err) { /* not focused */ }
   });
 
+  // ---------- iPhone keyboard ----------
+  // When the iPhone keyboard (or a date wheel) closes, Safari can leave the page shifted by the keyboard's
+  // height, and the fixed tab bar stays stuck that far up the screen until something forces a new layout.
+  // Once the keyboard is gone: snap the page back into place and redraw the fixed bars.
+  function settleAfterKeyboard() {
+    var field = document.activeElement;
+    if (field && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) return; // still typing
+    window.scrollTo(window.scrollX, window.scrollY);
+    document.querySelectorAll('.tabs, .savebar, #toast').forEach(function (el) {
+      el.style.display = 'none'; void el.offsetHeight; el.style.display = '';
+    });
+  }
+  D.settleAfterKeyboard = settleAfterKeyboard;
+  document.addEventListener('focusout', function () {
+    setTimeout(settleAfterKeyboard, 60); setTimeout(settleAfterKeyboard, 400);
+  });
+  if (window.visualViewport) {
+    var vvTimer = null;
+    window.visualViewport.addEventListener('resize', function () {
+      clearTimeout(vvTimer);
+      // The keyboard has finished closing when the visible area is back to the full window height.
+      vvTimer = setTimeout(function () { if (window.visualViewport.height >= window.innerHeight - 2) settleAfterKeyboard(); }, 120);
+    });
+  }
+  window.addEventListener('orientationchange', function () { setTimeout(settleAfterKeyboard, 300); });
+
   // ---------- updates ----------
   // Fetch the newest app files, then reload on the same screen. Used by pull-down and by the Update row in Settings.
   function updateNow() {
