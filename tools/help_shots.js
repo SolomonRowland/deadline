@@ -37,7 +37,7 @@ function seed() {
   const open = async () => { await page.goto(URL); await page.waitForSelector('.card.today'); };
   // Scroll so `sel` sits near the top, then save what a phone would show.
   const shot = async (name, sel, gap) => {
-    await page.evaluate(([s, g]) => { const el = s && document.querySelector(s); window.scrollTo(0, el ? Math.max(0, el.getBoundingClientRect().top + scrollY - g) : 0); }, [sel || null, gap == null ? 12 : gap]);
+    await page.evaluate(([s, g]) => { const el = s && document.querySelector(s); const m = Deadline.scroller(); if (m) m.scrollTop = el ? Math.max(0, el.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - g) : 0; }, [sel || null, gap == null ? 12 : gap]);
     await page.waitForTimeout(350);
     await page.screenshot({ path: OUT + '/' + name + '.png' });
     console.log('saved', name);

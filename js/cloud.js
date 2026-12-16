@@ -599,12 +599,14 @@
     var goal = C.app.state().goals.filter(function (g) { return g.id === link.goalId; })[0];
     if (!goal) return who + ' has invited you to follow along on Deadline.';
     var F = D.fmt, by = F.shortDate(goal.end) + ', ' + String(goal.end).slice(0, 4);
-    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + '\n' + F.num(+goal.target) + ' ' + F.unit(goal) + ' by ' + by + '\n';
+    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + '\n' + F.num(+goal.target) + (goal.unit ? ' ' + goal.unit : '') + ' by ' + by;
   }
+  // The link goes inside the text, on its own line. Handing it over separately makes the iPhone add a space and
+  // an empty line of its own before it.
   // Open the phone's share sheet (Messages, Mail and so on). Where there isn't one, copy the link instead.
   // If the phone refuses because the tap was too long ago, the Share button under the link still works.
   function shareLink(url) {
-    if (navigator.share) navigator.share({ title: 'Deadline', text: shareText(), url: url }).catch(function () { /* closed, or not allowed right now */ });
+    if (navigator.share) navigator.share({ title: 'Deadline', text: shareText() + '\n' + url }).catch(function () { /* closed, or not allowed right now */ });
     else copyLink(url);
   }
   function inviteLinkBox(goalId) {

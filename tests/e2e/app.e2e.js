@@ -70,7 +70,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await page.click('[data-act=quick][data-n="100"]');
   expect((await text('.big')) === '1,705', 'quick button adds 100');
   await page.waitForTimeout(600); await shot('a2-today'); await noOverflow('Today');
-  await page.evaluate(() => window.scrollTo(0, 800)); await page.waitForTimeout(200); await shot('a3-today-lower');
+  await page.evaluate(() => (Deadline.scroller().scrollTop = 800)); await page.waitForTimeout(200); await shot('a3-today-lower');
 
   // Sub-deadline sheet, long period is trimmed
   await page.click('.period >> nth=0'); await page.waitForSelector('.sheet');
@@ -82,7 +82,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await page.click('.sheet [data-act=close]');
 
   // Day off today and back
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => (Deadline.scroller().scrollTop = 0));
   await page.click('.today [data-act=rest-toggle]');
   expect((await text('.ring-big')) === 'Rest', 'Take today off');
   await page.click('.today [data-act=rest-toggle]');
@@ -111,7 +111,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await page.click('.offform button[value=off]');
   expect((await text('#toast')).includes('Took off 2 days'), 'a goal page takes a range of days off');
   await shot('a6-goal-page'); await noOverflow('Goal page');
-  await page.evaluate(() => window.scrollTo(0, 900)); await shot('a6-goal-page-2');
+  await page.evaluate(() => (Deadline.scroller().scrollTop = 900)); await shot('a6-goal-page-2');
 
   // Quick-add buttons from the goal page
   await page.click('.set-row[data-page=quick]'); await page.waitForSelector('form[data-form=quick]');
@@ -176,7 +176,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await page.click(`[data-act=theme][data-id=${id}]`);
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === bg, id + ' look applies');
     await shot('b-' + id + '-appearance');
-    await page.click('[data-tab=today]'); await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500); await shot('b-' + id + '-today');
+    await page.click('[data-tab=today]'); await page.evaluate(() => (Deadline.scroller().scrollTop = 0)); await page.waitForTimeout(500); await shot('b-' + id + '-today');
     await page.click('[data-tab=calendar]'); await shot('b-' + id + '-calendar');
     await page.click('[data-tab=goals]'); await page.click('.goal-card'); await page.waitForTimeout(300); await shot('b-' + id + '-goal');
     await page.click('.gear'); await shot('b-' + id + '-settings');

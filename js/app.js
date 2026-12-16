@@ -96,6 +96,12 @@
     if (percent != null) $rail.firstChild.style.setProperty('--p', percent.toFixed(2) + '%');
   }
 
+  // The middle of the app is the only part that scrolls; the page itself stays put.
+  function scroller() { return document.querySelector('#app > main.view'); }
+  function scrollTop(y) { var m = scroller(); if (m) m.scrollTop = y; }
+  function scrolled() { var m = scroller(); return m ? m.scrollTop : 0; }
+  D.scroller = scroller;
+
   function screenKey() {
     return [D.cloud.needsAuth() ? 'auth' : ui.tab, ui.goalPage, ui.report, ui.page, ui.guide, ui.sheet ? ui.sheet.type + (ui.sheet.key || ui.sheet.index || '') : '', state.currentId].join('|');
   }
@@ -105,7 +111,7 @@
     clearToast();
     lastScreen = null;
     render();
-    window.scrollTo(0, 0);
+    scrollTop(0);
   }
 
   var badgeTimer = 0;
@@ -521,7 +527,9 @@
   function settleAfterKeyboard() {
     var field = document.activeElement;
     if (field && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) return; // still typing
-    window.scrollTo(window.scrollX, window.scrollY);
+    window.scrollTo(0, 0);
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     document.querySelectorAll('.tabs, .savebar, #toast').forEach(function (el) {
       el.style.display = 'none'; void el.offsetHeight; el.style.display = '';
     });
@@ -584,7 +592,7 @@
       $pull.classList.toggle('on', d > 4); $text.textContent = label;
     }
     function blocked(e) {
-      return busy || window.scrollY > 0 || ui.sheet || document.querySelector('#moment.on') ||
+      return busy || scrolled() > 0 || ui.sheet || document.querySelector('#moment.on') ||
         (e.target.closest && e.target.closest('input, textarea, select, .chart, .sheet'));
     }
     document.addEventListener('touchstart', function (e) {
@@ -592,7 +600,7 @@
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
       if (startY == null) return;
-      if (window.scrollY > 0) { startY = null; show(0, ''); return; }
+      if (scrolled() > 0) { startY = null; show(0, ''); return; }
       dist = Math.max(0, (e.touches[0].clientY - startY) * 0.5);
       show(Math.min(dist, PULL_AT + 20), dist >= PULL_AT ? 'Release to Update' : 'Pull to Update');
     }, { passive: true });

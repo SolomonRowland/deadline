@@ -3,9 +3,12 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.20';
+  var APP_VERSION = '2.21';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.21', items: ['The header and the tab bar are locked in place. Only the middle of the screen scrolls and bounces.',
+      'The top laser line sits clear of the DEADLINE name.',
+      'Invites read cleaner, with no stray space or empty line before the link.'] },
     { v: '2.20', items: ['Pulling down past the top keeps the header colour and the laser line going, with no edge showing.',
       'Invite messages show the goal name, then the total and the deadline date.'] },
     { v: '2.19', items: ['The laser lines carry on faintly under the header and the tab bar.'] },

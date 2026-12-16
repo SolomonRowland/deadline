@@ -67,7 +67,7 @@
       '<button class="gear' + (S.ui.tab === 'settings' ? ' on' : '') + '" data-act="tab" data-tab="settings" aria-label="' + (S.ui.update ? 'Settings, update ready' : 'Settings') + '">' + icon('gear') + (S.ui.update ? '<span class="gear-dot"></span>' : '') + '</button></div>' +
       '<button class="goal-switch" data-act="switch" aria-label="Switch goal">' +
       '<span class="goal-name">' + esc(goal.name || 'My deadline') + ' <span class="caret">▾</span></span>' +
-      '<span class="goal-sub">' + num(+goal.target) + ' ' + esc(F.unit(goal)) + ' by ' + esc(F.shortDate(goal.end)) + ', ' + endYear + '</span>' +
+      '<span class="goal-sub">' + num(+goal.target) + (goal.unit ? ' ' + esc(goal.unit) : '') + ' by ' + esc(F.shortDate(goal.end)) + ', ' + endYear + '</span>' +
       '</button></header>';
   }
   // A copy of the background laser lines for the header and tab bar (see .chrome-fx in the styles).
@@ -134,7 +134,7 @@
     }
     var h = '<section class="hero"><div class="kicker">' + (s.train && s.status === 'active' ? 'Week ' + num(s.train.n) + ' of ' + num(s.train.of) + ' · ' + PHASES[s.train.phase]
       : 'Day ' + num(Math.min(s.dayNum, s.totalDays)) + ' of ' + num(s.totalDays)) + '</div>' +
-      '<div class="big">' + num(s.done) + '</div><div class="big-sub">' + unit + ' completed</div>' +
+      '<div class="big">' + num(s.done) + '</div><div class="big-sub">' + (view.unit ? unit + ' ' : '') + 'completed</div>' +
       bar(s.percent, s.percent >= 100, true) +
       '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go</span></div></section>';
     if (s.status === 'after') {
@@ -751,7 +751,7 @@
     var h = '<div class="page-head"><div class="page-bar"><button class="back" data-act="report-back">' + icon('back') + '<span>Back</span></button></div>' +
       '<h1 class="page-title">' + (r.reached ? 'Completion Report' : 'Final Report') + '</h1></div>' +
       '<section class="hero report-hero"><div class="kicker">' + esc(view.name || 'Untitled') + '</div>' +
-      '<div class="big">' + num(r.done) + '</div><div class="big-sub">' + unit + (kind === 'event' ? ' trained' : ' completed') + '</div>' +
+      '<div class="big">' + num(r.done) + '</div><div class="big-sub">' + (view.unit ? unit + ' ' : '') + (kind === 'event' ? 'trained' : 'completed') + '</div>' +
       '<div class="report-head">' + esc(r.headline) + '</div>' +
       '<div class="hero-foot"><span>' + esc(F.shortDate(r.startKey)) + ' to ' + esc(F.shortDate(r.endKey)) + '</span><span>' + num(r.percent, 0) + '% of ' + num(r.target) + '</span></div></section>';
     // Only the person can say whether the day itself happened.
