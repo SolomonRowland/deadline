@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.25';
+  var APP_VERSION = '2.26';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.26', items: ['In an invite, the words sit right under the link with no gap.'] },
     { v: '2.25', items: ['Invites put the link first with the words under it, and the words no longer go missing.'] },
     { v: '2.24', items: ['Invites show their words again, with the link on the last line.'] },
     { v: '2.23', items: ['The tab bar is back to its normal height, right at the bottom of the screen.'] },

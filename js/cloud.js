@@ -607,7 +607,7 @@
   // Open the phone's share sheet (Messages, Mail and so on). Where there isn't one, copy the link instead.
   // If the phone refuses because the tap was too long ago, the Share button under the link still works.
   function shareLink(url) {
-    if (navigator.share) navigator.share({ title: 'Deadline', text: '\u200B' + url + '\n\n' + shareText() }).catch(function () { /* closed, or not allowed right now */ });
+    if (navigator.share) navigator.share({ title: 'Deadline', text: '\u200B' + url + '\n' + shareText() }).catch(function () { /* closed, or not allowed right now */ });
     else copyLink(url);
   }
   function inviteLinkBox(goalId) {
