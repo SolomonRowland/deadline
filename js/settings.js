@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.27';
+  var APP_VERSION = '2.28';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.28', items: ['The DEADLINE name at the top should stay sharp instead of fading.'] },
     { v: '2.27', items: ['The Close and Save buttons on the goal form are no longer cut off.', 'The app fills the whole screen when opened from the home screen.'] },
     { v: '2.26', items: ['In an invite, the words sit right under the link with no gap.'] },
     { v: '2.25', items: ['Invites put the link first with the words under it, and the words no longer go missing.'] },

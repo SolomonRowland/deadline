@@ -103,7 +103,7 @@ p { margin: .5em 0; }
 /* Screens with no top bar (the deadline form, sign-in) start below the phone's status bar. */
 .view.editor, .view.auth { padding-top: calc(14px + var(--safe-t)); padding-bottom: calc(40px + var(--safe-b)); }
 
-.top { position: relative; z-index: 5; padding: calc(var(--safe-t) + 12px) 18px 10px; background: var(--chrome); transform: translateZ(0); will-change: transform; border-bottom: 1px solid var(--laser-edge); box-shadow: 0 1px 12px var(--glow-soft); }
+.top { position: relative; z-index: 5; padding: calc(var(--safe-t) + 12px) 18px 10px; background: var(--chrome); border-bottom: 1px solid var(--laser-edge); box-shadow: 0 1px 12px var(--glow-soft); }
 .brand { display: flex; align-items: center; margin-bottom: 6px; }
 .wordmark { font: 700 18px/1 var(--head); letter-spacing: .24em; color: var(--text); }
 .wordmark b { color: var(--laser); font-weight: 700; text-shadow: 0 0 12px var(--glow); }
@@ -114,7 +114,7 @@ p { margin: .5em 0; }
 .caret { color: var(--laser-text); font-size: 12px; }
 .goal-sub { color: var(--muted); font-size: 13px; }
 
-.tabs { position: relative; z-index: 6; display: flex; justify-content: center; padding: 6px 8px calc(6px + var(--safe-b)); background: var(--chrome); transform: translateZ(0); will-change: transform; border-top: 1px solid var(--laser-edge); }
+.tabs { position: relative; z-index: 6; display: flex; justify-content: center; padding: 6px 8px calc(6px + var(--safe-b)); background: var(--chrome); border-top: 1px solid var(--laser-edge); }
 .tabs button { flex: 1; max-width: 140px; background: none; border: 0; color: var(--muted); font: 600 11.5px var(--head); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; }
 .tabs .on { color: var(--laser); }
 /* The selected tab is red with white details, like the logo: the D, the target's middle ring, the calendar's rings and day. */
@@ -560,7 +560,7 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .moment-next .link { align-self: center; padding: 6px 12px; color: var(--muted); }
 .carried { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
 /* A solid strip behind the iPhone status bar, so scrolled content never shows under the clock. */
-body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 30; pointer-events: none; transform: translateZ(0); }
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 30; pointer-events: none; }
 .pick-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); }
 .pick-dot.on { border-color: var(--laser); background: radial-gradient(circle, var(--laser) 0 5px, transparent 6px); }
 /* The laser lines carry on faintly under the header and the tab bar. Each bar holds a copy of the background
