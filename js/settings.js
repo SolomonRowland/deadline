@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.26';
+  var APP_VERSION = '2.27';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.27', items: ['The Close and Save buttons on the goal form are no longer cut off.', 'The app fills the whole screen when opened from the home screen.'] },
     { v: '2.26', items: ['In an invite, the words sit right under the link with no gap.'] },
     { v: '2.25', items: ['Invites put the link first with the words under it, and the words no longer go missing.'] },
     { v: '2.24', items: ['Invites show their words again, with the link on the last line.'] },
@@ -190,10 +191,25 @@
       '<div class="btns"><label class="ghost filebtn">Restore Backup<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
   }
 
+  // The screen's own numbers, for sorting out layout trouble on a particular phone.
+  function screenLine() {
+    try {
+      var p = document.createElement('div');
+      p.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;box-sizing:content-box;height:100vh;height:100lvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+      document.body.appendChild(p);
+      var cs = getComputedStyle(p), n = function (v) { return Math.round(parseFloat(v) || 0); };
+      var line = 'Screen ' + window.innerWidth + ' × ' + window.innerHeight + ' · full ' + n(cs.height) + ' · device ' + screen.height +
+        ' · top ' + n(cs.paddingTop) + ' · bottom ' + n(cs.paddingBottom) + ' · page ' + document.documentElement.scrollHeight +
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · installed' : ' · browser');
+      document.body.removeChild(p);
+      return line;
+    } catch (e) { return ''; }
+  }
   function aboutPage() {
     return '<section class="card about"><div class="login-logo about-logo">' + V.logoMark() + '</div>' + V.brand() + '<p class="tagline">' + V.tagline + '</p><p class="muted">Version ' + APP_VERSION + '</p>' +
       '<p>' + V.about + '</p>' +
-      '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p></section>' +
+      '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p>' +
+      '<p class="muted small screen-line">' + screenLine() + '</p></section>' +
       '<section class="card"><h2>What\'s New</h2>' + newsList(null) + '</section>';
   }
 

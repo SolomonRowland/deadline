@@ -58,7 +58,8 @@ html[data-theme=light] {
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 /* The page itself never scrolls or bounces. Only the middle of the app does (see .view), so the header and
    the tab bar cannot move, whatever the finger does. */
-html, body { height: 100%; overflow: hidden; }
+html, body { overflow: hidden; }
+body { height: 100%; }
 body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 body { font: 16px/1.4 var(--body); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -574,15 +575,12 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .tabs .chrome-fx { bottom: 0; }
 .chrome-fx svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
-/* Installed on an iPhone home screen, "top to bottom" of the page comes out shorter than the screen by the height
-   of the status bar, which left a blank band under the tab bar. The full screen height (lvh) is right there, so
-   the app, and everything pinned to the bottom, is measured from the top with it instead. */
-@media (display-mode: standalone) {
-  body { bottom: auto; height: 100vh; height: 100lvh; }
-  #app { bottom: auto; height: 100vh; height: 100lvh; }
-  .sheet, .savebar { bottom: auto; top: 100vh; top: 100lvh; transform: translateY(-100%); animation: none; }
-  .sheet-bg, .moment-bg { bottom: auto; height: 100vh; height: 100lvh; }
-  #toast { bottom: auto; top: calc(100vh - 84px - var(--safe-b)); top: calc(100lvh - 84px - var(--safe-b)); transform: translateY(-100%); }
-  #rail { bottom: auto; height: calc(100vh - 172px - var(--safe-t) - var(--safe-b)); height: calc(100lvh - 172px - var(--safe-t) - var(--safe-b)); }
-  .moment { top: 50vh; top: 50lvh; }
-}
+/* Installed on an iPhone home screen, the page is first laid out one status bar shorter than the screen, and
+   nothing is drawn in the strip left at the bottom. iOS only uses the whole screen once the page is at least that
+   tall, so the page (not the app inside it) is made a status bar taller. Everything is still pinned to the
+   bottom edge in the ordinary way, so nothing can be cut off whichever way the iPhone decides. */
+html { height: auto; min-height: calc(100% + env(safe-area-inset-top, 0px)); }
+@media (display-mode: standalone) { html { min-height: max(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+/* The Save bar rides at the bottom of the scrolling form itself, instead of floating over the page. */
+.view.editor { padding-bottom: calc(14px + var(--safe-b)); }
+.savebar { position: sticky; left: auto; right: auto; bottom: calc(-14px - var(--safe-b)); margin: 0 -14px; max-width: none; transform: none; will-change: auto; background: var(--bg); }

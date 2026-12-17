@@ -81,15 +81,20 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
       const ed = await page.evaluate(() => { const m = Deadline.scroller(); return !!m; });
       expect(ed, 'the app knows its scrolling part');
     }
-    // Installed on the home screen: same result, measured by the full screen height.
-    // (This browser can't pretend to be installed, so the installed-app rules are switched on by hand.)
-    await page.click('.tabs [data-tab=today]'); await page.waitForSelector('.card.today');
-    const rules = await page.evaluate(() => { let n = 0; for (const sheet of document.styleSheets) for (const r of sheet.cssRules) if (r.media && /display-mode: standalone/.test(r.media.mediaText)) { const st = document.createElement('style'); st.textContent = [...r.cssRules].map(x => x.cssText).join('\n'); document.head.appendChild(st); n += r.cssRules.length; } return n; });
-    expect(rules >= 5, tag + ': installed-app rules switched on (' + rules + ')');
-    pinned(await bars(), 'as an installed app');
-    await page.click('.goal-switch'); await page.waitForSelector('.sheet');
-    expect(await page.evaluate(() => Math.abs(document.querySelector('.sheet').getBoundingClientRect().bottom - innerHeight) < 0.5), tag + ': a sheet sits on the bottom edge as an installed app');
-    await page.screenshot({ path: SHOTS + '/standalone-sheet-' + tag + '.png' });
+    // The goal form: Close and Save are whole, on the bottom edge, at the top of the form and at its end.
+    await page.click('.tabs [data-tab=goals]'); await page.click('[data-act=open-goal]'); await page.click('[data-act=edit]'); await page.waitForSelector('.savebar');
+    const bar = () => page.evaluate(() => { const r = document.querySelector('.savebar').getBoundingClientRect(), b = [...document.querySelectorAll('.savebar button')].map(x => x.getBoundingClientRect()); const m = Deadline.scroller(); return { top: r.top, bottom: r.bottom, h: innerHeight, btnBottom: Math.max(...b.map(x => x.bottom)), btnH: Math.min(...b.map(x => x.height)), max: m.scrollHeight - m.clientHeight, pageExtra: document.documentElement.scrollHeight - innerHeight }; });
+    let sb = await bar();
+    expect(Math.abs(sb.bottom - sb.h) < 0.5 && sb.btnBottom <= sb.h && sb.btnH >= 40, tag + ': Close and Save are whole and on the bottom edge of the goal form');
+    expect(sb.pageExtra <= 0, tag + ': the goal form page itself has nothing to scroll');
+    await page.evaluate(() => { const m = Deadline.scroller(); m.scrollTop = Math.round((m.scrollHeight - m.clientHeight) / 2); });
+    sb = await bar();
+    expect(Math.abs(sb.bottom - sb.h) < 0.5 && sb.btnBottom <= sb.h, tag + ': they stay there while the form scrolls');
+    await page.screenshot({ path: SHOTS + '/form-' + tag + '.png' });
+    await page.evaluate(() => { const m = Deadline.scroller(); m.scrollTop = m.scrollHeight; });
+    sb = await bar();
+    expect(sb.btnBottom <= sb.h && sb.top >= 0, tag + ': and they are whole at the end of the form');
+    await page.screenshot({ path: SHOTS + '/form-end-' + tag + '.png' });
     await ctx.close();
   }
   expect(errs.length === 0, 'no page errors ' + errs.join(' | '));
