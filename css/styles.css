@@ -566,10 +566,11 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
    background colour. Up to 2.20 the header was sticky with a solid colour, so there was no blur. From 2.21 it
    wasn't, iOS reached the app frame, which has no colour, and blurred the top. So: the header is sticky and
    solid again, and screens with no header get a thin solid strip of their own (#edge). */
-body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 30; pointer-events: none; }
-#edge { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--safe-t) + 12px); background-color: var(--bg); z-index: 29;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 12px), transparent); mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
-body:has(#app > .top) #edge { display: none; }
+/* (The old body::before strip is gone: iOS would hit it first and read it as the body, which has no colour of its own.) */
+/* 2.31: a sticky header wasn't enough on a real iPhone (it only counts when it is stuck to the screen itself).
+   So a real fixed strip, as tall as the status bar, always sits at the very top with a plain colour. iOS finds it
+   on every screen. It sits behind the status bar only, where nothing is drawn or tapped anyway. */
+#edge { position: fixed; top: 0; left: 0; right: 0; height: max(var(--safe-t), 11px); background-color: var(--bg); z-index: 30; }
 .pick-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); }
 .pick-dot.on { border-color: var(--laser); background: radial-gradient(circle, var(--laser) 0 5px, transparent 6px); }
 /* The laser lines carry on faintly under the header and the tab bar. Each bar holds a copy of the background

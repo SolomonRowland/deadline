@@ -33,10 +33,11 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
     const edge = () => page.evaluate(() => {
       document.documentElement.style.setProperty('--safe-t', '62px');
       let el = document.elementFromPoint(innerWidth / 2, 4), found = null;
+      // Only a fixed box counts here: a sticky one counts on an iPhone only while it is stuck to the screen.
       while (el && el !== document.body && el !== document.documentElement) {
         const cs = getComputedStyle(el), r = el.getBoundingClientRect();
         if (cs.backdropFilter && cs.backdropFilter !== 'none') { found = { glass: true }; break; }
-        if (cs.position === 'fixed' || cs.position === 'sticky') {
+        if (cs.position === 'fixed') {
           const solid = !/rgba\(.*, 0(\.0\d*)?\)$/.test(cs.backgroundColor) && cs.backgroundColor !== 'transparent';
           found = { box: el.id || el.className, colour: solid && r.width >= innerWidth * 0.9 && r.height > 10 && r.top <= 0 ? cs.backgroundColor : null }; break;
         }

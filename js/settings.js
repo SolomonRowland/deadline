@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.30';
+  var APP_VERSION = '2.31';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.31', items: ['A stronger fix for the blur at the top of the screen.'] },
     { v: '2.30', items: ['No more blur over the DEADLINE name and the gear at the top of the screen.'] },
     { v: '2.29', items: ['The app no longer zooms in when you pinch, double-tap or tap a field.'] },
     { v: '2.28', items: ['The DEADLINE name at the top should stay sharp instead of fading.'] },
