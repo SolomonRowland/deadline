@@ -520,6 +520,22 @@
     try { el.setSelectionRange(pos, pos); } catch (err) { /* not focused */ }
   });
 
+  // ---------- No zooming ----------
+  // iPhones ignore the page's "no zoom" setting for pinching, so pinch gestures are cancelled here.
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) {
+    document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault();
+  }, { passive: false });
+  // A quick second tap zooms on some iPhones even with the setting off.
+  var lastTap = 0;
+  document.addEventListener('touchend', function (e) {
+    var now = Date.now();
+    if (now - lastTap < 300 && e.touches.length === 0 && !(e.target.closest && e.target.closest('input, textarea, select, button, a, label, [data-act], [data-cloud]'))) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
+
   // ---------- iPhone keyboard ----------
   // When the iPhone keyboard (or a date wheel) closes, Safari can leave the page shifted by the keyboard's
   // height, and the fixed tab bar stays stuck that far up the screen until something forces a new layout.

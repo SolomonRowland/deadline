@@ -249,7 +249,7 @@ fieldset p { margin: 0; }
 .check .inline { width: 74px; padding: 6px 10px; }
 .row select { width: auto; flex: 1; }
 .custom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; align-items: end; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px; }
-.custom input, .custom input[type=date] { padding: 10px; font-size: 15px; min-height: 44px; height: 44px; }
+.custom input, .custom input[type=date] { padding: 10px; font-size: 16px; min-height: 44px; height: 44px; }
 .custom .link { justify-self: end; }
 .dows { display: flex; gap: 6px; }
 .dowbox { flex: 1; }
@@ -325,7 +325,7 @@ h2.group { color: var(--muted); font-size: 12px; letter-spacing: .14em; padding:
 .mate.cur b { color: var(--laser-text); }
 .person { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .linkbox { margin-top: 12px; padding: 12px; border: 1px solid var(--laser-edge); border-radius: var(--r); background: var(--laser-faint); }
-.linkbox input { font-size: 14px; }
+.linkbox input { font-size: 16px; }
 .invite-row { margin: 8px 0 0; }
 
 /* ---------- 12. Small screens, reduced motion ---------- */
@@ -584,3 +584,6 @@ html { height: auto; min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 /* The Save bar rides at the bottom of the scrolling form itself, instead of floating over the page. */
 .view.editor { padding-bottom: calc(14px + var(--safe-b)); }
 .savebar { position: sticky; left: auto; right: auto; bottom: calc(-14px - var(--safe-b)); margin: 0 -14px; max-width: none; transform: none; will-change: auto; background: var(--bg); }
+
+/* No zooming: no double-tap zoom anywhere (pinch is stopped in app.js, since iPhones ignore the page's own setting). */
+html, body, #app { touch-action: pan-x pan-y; }
