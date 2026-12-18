@@ -28,11 +28,30 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
     });
     const pinned = (b, when) => expect(b.top === 0 && Math.abs(b.tabsBottom - b.h) < 0.5 && b.pageY === 0, tag + ': header at the very top and tab bar at the very bottom ' + when);
 
+    // What iOS checks before blurring the top edge: the box 4px below the top middle, walking up to the first
+    // fixed or sticky box that spans the screen, must give a plain background colour on the way.
+    const edge = () => page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-t', '62px');
+      let el = document.elementFromPoint(innerWidth / 2, 4), found = null;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+        if (cs.backdropFilter && cs.backdropFilter !== 'none') { found = { glass: true }; break; }
+        if (cs.position === 'fixed' || cs.position === 'sticky') {
+          const solid = !/rgba\(.*, 0(\.0\d*)?\)$/.test(cs.backgroundColor) && cs.backgroundColor !== 'transparent';
+          found = { box: el.id || el.className, colour: solid && r.width >= innerWidth * 0.9 && r.height > 10 && r.top <= 0 ? cs.backgroundColor : null }; break;
+        }
+        el = el.parentElement;
+      }
+      document.documentElement.style.removeProperty('--safe-t');
+      return found || {};
+    });
     for (const tab of ['today', 'calendar', 'goals', 'settings']) {
       if (tab === 'settings') await page.click('.gear'); else await page.click('.tabs [data-tab=' + tab + ']');
       await page.waitForTimeout(80);
       let b = await bars();
       pinned(b, 'on ' + tab);
+      const e = await edge();
+      expect(!e.glass && e.colour, tag + ': iOS finds a solid colour at the top edge on ' + tab + ', so no blur (' + JSON.stringify(e) + ')');
       expect(b.docExtra <= 0 && b.bodyExtra <= 0, tag + ': the page itself has nothing to scroll on ' + tab);
       expect(Math.abs(b.mainTop - b.headBottom) < 0.5 && Math.abs(b.mainBottom - b.tabsTop) < 0.5, tag + ': the scrolling part sits exactly between the two bars on ' + tab);
       expect(b.max >= 1, tag + ': ' + tab + ' can always bounce (it scrolls by ' + b.max + ')');
@@ -84,6 +103,8 @@ const GOAL = { currentId: 'g1', goals: [{ id: 'g1', name: '10,000 Push-Ups', uni
     // The goal form: Close and Save are whole, on the bottom edge, at the top of the form and at its end.
     await page.click('.tabs [data-tab=goals]'); await page.click('[data-act=open-goal]'); await page.click('[data-act=edit]'); await page.waitForSelector('.savebar');
     const bar = () => page.evaluate(() => { const r = document.querySelector('.savebar').getBoundingClientRect(), b = [...document.querySelectorAll('.savebar button')].map(x => x.getBoundingClientRect()); const m = Deadline.scroller(); return { top: r.top, bottom: r.bottom, h: innerHeight, btnBottom: Math.max(...b.map(x => x.bottom)), btnH: Math.min(...b.map(x => x.height)), max: m.scrollHeight - m.clientHeight, pageExtra: document.documentElement.scrollHeight - innerHeight }; });
+    const fe = await edge();
+    expect(!fe.glass && fe.colour, tag + ': iOS finds a solid colour at the top edge of the goal form too (' + JSON.stringify(fe) + ')');
     let sb = await bar();
     expect(Math.abs(sb.bottom - sb.h) < 0.5 && sb.btnBottom <= sb.h && sb.btnH >= 40, tag + ': Close and Save are whole and on the bottom edge of the goal form');
     expect(sb.pageExtra <= 0, tag + ': the goal form page itself has nothing to scroll');

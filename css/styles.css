@@ -560,14 +560,23 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .moment-next .link { align-self: center; padding: 6px 12px; color: var(--muted); }
 .carried { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
 /* A solid strip behind the iPhone status bar, so scrolled content never shows under the clock. */
+/* Since iOS 26 an installed web app gets a blur over the top edge, reaching about 40 points below the status
+   bar, unless iOS can find a solid colour there. iOS checks what a tap 4px below the top would hit (looking past
+   anything that takes no taps), walks up to the first fixed or sticky box, and uses that box's own plain
+   background colour. Up to 2.20 the header was sticky with a solid colour, so there was no blur. From 2.21 it
+   wasn't, iOS reached the app frame, which has no colour, and blurred the top. So: the header is sticky and
+   solid again, and screens with no header get a thin solid strip of their own (#edge). */
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 30; pointer-events: none; }
+#edge { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--safe-t) + 12px); background-color: var(--bg); z-index: 29;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 12px), transparent); mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
+body:has(#app > .top) #edge { display: none; }
 .pick-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); }
 .pick-dot.on { border-color: var(--laser); background: radial-gradient(circle, var(--laser) 0 5px, transparent 6px); }
 /* The laser lines carry on faintly under the header and the tab bar. Each bar holds a copy of the background
    lines, sized to the whole screen and lined up with it, behind the bar's own text. Content that scrolls
    underneath stays hidden, as before. */
-.tabs { overflow: hidden; isolation: isolate; background: var(--bg); }
-.top { isolation: isolate; background: var(--bg); }
+.tabs { overflow: hidden; isolation: isolate; background: var(--bg); background-color: var(--bg); position: sticky; bottom: 0; }
+.top { isolation: isolate; background: var(--bg); background-color: var(--bg); position: sticky; top: 0; }
 /* The header's colour carries on a full screen above it, so pulling down past the top never shows its edge. */
 .top > .chrome-clip { position: absolute; left: 0; right: 0; top: -100vh; bottom: 0; overflow: hidden; z-index: -1; background: var(--bg); pointer-events: none; }
 .chrome-fx { position: absolute; left: calc(50% - 50vw); width: 100vw; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; opacity: .8; }
