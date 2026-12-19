@@ -38,7 +38,7 @@
     var streak = 0, longest = 0, longestEnd = null, day;
     for (day = plan.start; day <= last; day++) {
       var key = E.dayToKey(day), done = +logs[key] || 0, active = E.isActive(plan, day);
-      var target = active ? E.targetOn(plan, day) : 0, cum = E.doneThrough(plan, day);
+      var target = active ? (E.requiredOn || E.targetOn)(plan, day) : 0, cum = E.doneThrough(plan, day);
       var status = plan.loose ? (done > 0 ? 'hit' : active ? 'free' : 'off')
         : !active ? 'off' : done > 0 && done >= target - EPS ? 'hit' : done > 0 ? 'partial' : target > EPS ? 'missed' : 'free';
       if (plan.loose && done > 0) wins.push({ key: key, amount: done, cum: cum, note: (more[key] && more[key].note) || '' });

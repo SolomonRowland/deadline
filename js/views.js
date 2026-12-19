@@ -55,7 +55,10 @@
       '<circle class="ring-fg" cx="64" cy="64" r="' + r + '" stroke-dasharray="' + around.toFixed(1) + '" stroke-dashoffset="' + gap.toFixed(1) + '"/></svg>' +
       '<div class="ring-in">' + inner + '</div></div>';
   }
-  function paceText(aheadBy) {
+  // Ahead or behind, from a summary. Today's number done with a shortfall still being spread out: On Track.
+  function paceText(s) {
+    var aheadBy = s.aheadBy;
+    if (s.onPlanToday && aheadBy < 0.5) return { text: 'On Track', cls: 'good' };
     if (Math.abs(aheadBy) < 0.5) return { text: 'On pace', cls: '' };
     return aheadBy > 0 ? { text: num(Math.round(aheadBy)) + ' ahead', cls: 'good' } : { text: num(Math.round(-aheadBy)) + ' behind', cls: 'bad' };
   }
@@ -187,7 +190,7 @@
     } else {
       inner = '<div class="ring-big">' + num(s.todayLeft) + '</div><div class="ring-sub">left of ' + num(s.todayTarget) + '</div>';
     }
-    var count = s.kind === 'count', pace = count ? (s.overdue ? { text: 'Behind', cls: 'bad' } : { text: 'On pace', cls: '' }) : paceText(s.aheadBy);
+    var count = s.kind === 'count', pace = count ? (s.overdue ? { text: 'Behind', cls: 'bad' } : { text: 'On pace', cls: '' }) : paceText(s);
     var h = '<section class="card today"><div class="card-head"><h2>' + (count ? 'So Far' : 'Today') + '</h2>' +
       (s.dayNum > 1 ? '<span class="pill ' + pace.cls + '">' + pace.text + '</span>' : '') + '</div>' + ring(fraction, inner);
     if (count && s.nextDue) {
@@ -261,7 +264,7 @@
     return '<section class="card team"><h2>Team</h2><ul class="list">' + rows.map(function (row) {
       var s = row.s, live = s.status === 'active';
       var todayText = !live ? '' : s.isRest ? 'Day Off' : num(s.doneToday) + ' / ' + num(s.todayTarget) + ' today';
-      var pace = live && s.dayNum > 1 ? paceText(s.aheadBy) : { text: '', cls: '' };
+      var pace = live && s.dayNum > 1 ? paceText(s) : { text: '', cls: '' };
       return '<li><button class="mate' + (row.id === viewed ? ' cur' : '') + '" data-act="who" data-user="' + row.id + '">' +
         '<span class="mate-row"><b>' + esc(D.cloud.nameOf(row.id)) + '</b><span class="n">' + num(s.done) + '</span></span>' +
         bar(s.percent, s.percent >= 100) +
@@ -377,7 +380,7 @@
 
   // One goal's page: progress, sub-deadlines, the chart, the days ahead, days off and checkpoints.
   function goalPage(goal, view, s) {
-    var pace = paceText(s.aheadBy);
+    var pace = paceText(s);
     var h = '<div class="page-head"><div class="page-bar"><button class="back" data-act="goals-back">' + icon('back') + '<span>Goals</span></button>' +
       (S.canEdit(goal) ? '<button class="edit-btn" data-act="edit">Edit</button>' : '') + '</div>' +
       '<h1 class="page-title">' + esc(goal.name || 'Untitled') + '</h1></div>' +

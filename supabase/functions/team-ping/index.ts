@@ -304,12 +304,13 @@ import webpush from 'npm:web-push@3.6.7';
   }
 
   // Daily numbers are rounded to friendly steps (90 or 115, not 91 or 113; steps of 1 under 10, 5 under 1,000, then 10, then 50) while there is more than one active day
-  // left before the next checkpoint. They round to the nearest step, so the plan stays honest: each new day is
-  // worked out again from what is actually left, and the last day before a checkpoint takes the exact remainder.
+  // left before the next checkpoint. They round UP to the step, so doing the number shown always covers what the
+  // plan needs that day (it can never leave you behind). Each new day is worked out again from what is actually
+  // left, and the last day before a checkpoint takes the exact remainder, which is a little smaller.
   function friendlyStep(x) { return x < 10 ? 1 : x < 1000 ? 5 : x < 5000 ? 10 : 50; }
   function friendly(plan, x, daysLeft) {
     if (plan.decimals || !(daysLeft > 1) || !(x > EPS)) return roundUp(plan, x);
-    var step = friendlyStep(x), n = Math.round(x / step) * step;
+    var step = friendlyStep(x), n = Math.ceil(x / step - EPS) * step;
     return n > 0 ? n : roundUp(plan, x);
   }
   // A day's target, rounded: friendly while days remain, exact on the last day before a checkpoint.
@@ -339,6 +340,10 @@ import webpush from 'npm:web-push@3.6.7';
     return carried;
   }
   function targetOn(plan, day) { return roundedTarget(plan, day, doneThrough(plan, day - 1)); }
+  // What a past day actually needed, without the friendly rounding. A finished day is judged against this, so a
+  // day done to the number shown before friendly rounding existed (91, say) still counts as hit, and anyone who
+  // did the friendly number (95) did more than this anyway.
+  function requiredOn(plan, day) { return roundUp(plan, rawTarget(plan, day, doneThrough(plan, day - 1))); }
 
   // The plan from `from` to the deadline if every day's target is hit exactly.
   function simulate(plan, from, doneBefore) {
@@ -355,7 +360,7 @@ import webpush from 'npm:web-push@3.6.7';
   // had been logged before it. Future days: the plan if today's target and every one after it is hit.
   function dayTargets(plan, today) {
     var targets = {};
-    for (var day = plan.start; day <= Math.min(today, plan.end); day++) targets[day] = targetOn(plan, day);
+    for (var day = plan.start; day <= Math.min(today, plan.end); day++) targets[day] = day < today ? requiredOn(plan, day) : targetOn(plan, day);
     if (today < plan.end) {
       var doneByTonight = today < plan.start ? 0
         : Math.max(doneThrough(plan, today), doneThrough(plan, today - 1) + (targets[today] || 0));
@@ -426,6 +431,13 @@ import webpush from 'npm:web-push@3.6.7';
     var done = doneThrough(plan, today), doneBefore = doneThrough(plan, today - 1);
     var doneToday = isLive ? loggedOn(plan, today) : 0;
     var todayTarget = isLive ? targets[today] : 0;
+    // Ahead or behind the pace line. In the morning it's measured up to yesterday. As today's logs come in it
+    // can only get better: once what's done passes today's share of the line, it counts. And when today's
+    // number is done, a shortfall that the plan is already spreading over the coming days is not "behind":
+    // the plan has it covered, so the app says On Track instead.
+    var aheadMorning = doneBefore - paceThrough(plan, today - 1);
+    var aheadBy = isLive ? Math.max(aheadMorning, done - paceThrough(plan, today)) : aheadMorning;
+    var onPlanToday = isLive && isActive(plan, today) && todayTarget > 0 && doneToday >= todayTarget - EPS;
 
     var out = {
       plan: plan, targets: targets, today: today, todayKey: dayToKey(today), status: status,
@@ -436,7 +448,8 @@ import webpush from 'npm:web-push@3.6.7';
       isRest: isLive && !isActive(plan, today),
       offStanding: isLive && (goal.offDays || []).indexOf(parts(today).dow) >= 0,
       activeLeft: activeBetween(plan, today, plan.end),
-      aheadBy: doneBefore - paceThrough(plan, today - 1),  // positive = ahead of the pace line
+      aheadBy: aheadBy,                                   // positive = ahead of the pace line (see above)
+      onPlanToday: onPlanToday,                           // today's number is done
       periods: [], stats: stats(plan, today, targets)
     };
 
@@ -480,7 +493,10 @@ import webpush from 'npm:web-push@3.6.7';
     // Where the current average would land by the deadline.
     var pastActive = activeBetween(plan, plan.start, Math.min(today - 1, plan.end));
     out.avgPerActiveDay = pastActive ? doneBefore / pastActive : 0;
-    out.projected = status === 'before' || !pastActive ? null : doneBefore + out.avgPerActiveDay * activeBetween(plan, today, plan.end);
+    // Where your average takes you: what's done, today at the better of your average or what you've logged so far,
+    // then your average on every active day after today.
+    var avg = out.avgPerActiveDay, todayPart = isLive && isActive(plan, today) ? Math.max(doneToday, avg) : doneToday;
+    out.projected = status === 'before' || !pastActive ? null : doneBefore + todayPart + avg * activeBetween(plan, today + 1, plan.end);
     return out;
   }
 
@@ -488,7 +504,7 @@ import webpush from 'npm:web-push@3.6.7';
     keyToDay: keyToDay, dayToKey: dayToKey, parts: parts, localTodayKey: localTodayKey, monthName: monthName,
     cadenceDays: cadenceDays, cadenceLabel: cadenceLabel, trainingWeeks: trainingWeeks, applyTraining: applyTraining,
     buildPlan: buildPlan, summary: summary, simulate: simulate, dayTargets: dayTargets, targetOn: targetOn, stats: stats,
-    isActive: isActive, activeBetween: activeBetween, doneThrough: doneThrough, paceThrough: paceThrough, roundUp: roundUp
+    requiredOn: requiredOn, isActive: isActive, activeBetween: activeBetween, doneThrough: doneThrough, paceThrough: paceThrough, roundUp: roundUp
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineEngine = api;
