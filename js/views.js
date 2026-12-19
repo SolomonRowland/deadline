@@ -71,14 +71,8 @@
       '</button></header>';
   }
   // A copy of the background laser lines for the header and tab bar (see .chrome-fx in the styles).
-  var chromeFx = null;
-  function laserCopy() {
-    if (chromeFx === null) {
-      var src = document.querySelector('.fx .lasers');
-      chromeFx = src ? '<div class="chrome-fx" aria-hidden="true">' + src.outerHTML.replace(/id="glw"/, 'id="glw2"').replace(/url\(#glw\)/g, 'url(#glw2)') + '</div>' : '';
-    }
-    return chromeFx;
-  }
+  // The bars are plain now: no copy of the laser lines inside them.
+  function laserCopy() { return ''; }
   function nav(tab) {
     var tabs = [['today', 'Today', logoMark()], ['calendar', 'Calendar', icon('calendar')], ['goals', 'Goals', icon('target')]];
     return '<nav class="tabs">' + laserCopy() + tabs.map(function (t) {

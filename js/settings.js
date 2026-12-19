@@ -3,9 +3,12 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.31';
+  var APP_VERSION = '2.32';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.32', items: ['The DEADLINE name and the gear sit a little lower, clear of the blur at the top of the iPhone screen.',
+      'The header and the tab bar are plain black. The laser lines stay in the middle.',
+      'An invite opens at the very top of the page, with the logo in view.'] },
     { v: '2.31', items: ['A stronger fix for the blur at the top of the screen.'] },
     { v: '2.30', items: ['No more blur over the DEADLINE name and the gear at the top of the screen.'] },
     { v: '2.29', items: ['The app no longer zooms in when you pinch, double-tap or tap a field.'] },
@@ -195,25 +198,10 @@
       '<div class="btns"><label class="ghost filebtn">Restore Backup<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
   }
 
-  // The screen's own numbers, for sorting out layout trouble on a particular phone.
-  function screenLine() {
-    try {
-      var p = document.createElement('div');
-      p.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;box-sizing:content-box;height:100vh;height:100lvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
-      document.body.appendChild(p);
-      var cs = getComputedStyle(p), n = function (v) { return Math.round(parseFloat(v) || 0); };
-      var line = 'Screen ' + window.innerWidth + ' × ' + window.innerHeight + ' · full ' + n(cs.height) + ' · device ' + screen.height +
-        ' · top ' + n(cs.paddingTop) + ' · bottom ' + n(cs.paddingBottom) + ' · page ' + document.documentElement.scrollHeight +
-        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · installed' : ' · browser');
-      document.body.removeChild(p);
-      return line;
-    } catch (e) { return ''; }
-  }
   function aboutPage() {
     return '<section class="card about"><div class="login-logo about-logo">' + V.logoMark() + '</div>' + V.brand() + '<p class="tagline">' + V.tagline + '</p><p class="muted">Version ' + APP_VERSION + '</p>' +
       '<p>' + V.about + '</p>' +
-      '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p>' +
-      '<p class="muted small screen-line">' + screenLine() + '</p></section>' +
+      '<p class="muted small">Works offline. Add it to your home screen from your browser\'s Share menu.</p></section>' +
       '<section class="card"><h2>What\'s New</h2>' + newsList(null) + '</section>';
   }
 

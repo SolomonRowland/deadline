@@ -409,7 +409,10 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .moment { animation: none; } }
 
 /* 14. Sign-in page: laid out like RP Manager's, in Deadline's colors */
-.view.auth { display: flex; justify-content: center; }
+/* Centred when it fits. When it is taller than the screen (an invite, a small phone) it starts at the very top,
+   so the logo is the first thing seen. Plain centring would push the top out of reach. */
+.view.auth { display: flex; justify-content: flex-start; }
+.view.auth > .login { margin-top: auto; margin-bottom: auto; }
 .login { width: 100%; max-width: 420px; padding-top: 28px; display: flex; flex-direction: column; gap: 16px; }
 .login-logo { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 8px 0 10px; color: var(--laser); }
 .about-logo { align-items: flex-start; margin: 0 0 14px; }
@@ -565,12 +568,11 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
    anything that takes no taps), walks up to the first fixed or sticky box, and uses that box's own plain
    background colour. Up to 2.20 the header was sticky with a solid colour, so there was no blur. From 2.21 it
    wasn't, iOS reached the app frame, which has no colour, and blurred the top. So: the header is sticky and
-   solid again, and screens with no header get a thin solid strip of their own (#edge). */
-/* (The old body::before strip is gone: iOS would hit it first and read it as the body, which has no colour of its own.) */
-/* 2.31: a sticky header wasn't enough on a real iPhone (it only counts when it is stuck to the screen itself).
-   So a real fixed strip, as tall as the status bar, always sits at the very top with a plain colour. iOS finds it
-   on every screen. It sits behind the status bar only, where nothing is drawn or tapped anyway. */
-#edge { position: fixed; top: 0; left: 0; right: 0; height: max(var(--safe-t), 11px); background-color: var(--bg); z-index: 30; }
+   solid again. (That alone did not clear the blur on a real iPhone; see 2.32 at the end of this file.) */
+/* On screens with no header (the goal form, sign-in) a solid strip keeps scrolled content out from under the
+   clock. Screens with a header don't need it, and there it would cut across the laser line. */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 30; pointer-events: none; }
+body:has(#app > .top)::before { display: none; }
 .pick-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); }
 .pick-dot.on { border-color: var(--laser); background: radial-gradient(circle, var(--laser) 0 5px, transparent 6px); }
 /* The laser lines carry on faintly under the header and the tab bar. Each bar holds a copy of the background
@@ -597,3 +599,10 @@ html { height: auto; min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 
 /* No zooming: no double-tap zoom anywhere (pinch is stopped in app.js, since iPhones ignore the page's own setting). */
 html, body, #app { touch-action: pan-x pan-y; }
+
+/* 2.32: the iPhone blurs a band about 35 points deep below the status bar in home screen apps, and nothing the
+   page does has turned that off. So the header's first row (the DEADLINE name and the gear) starts below that
+   band. The extra space is only added on phones that have a status bar inset, so browsers look the same. */
+.top { padding-top: calc(var(--safe-t) + 12px + min(28px, var(--safe-t))); }
+/* The header and the tab bar are plain: the laser lines stay in the scrolling middle and stop at the bars. */
+.chrome-fx { display: none; }
