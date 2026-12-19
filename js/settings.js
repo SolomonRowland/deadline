@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.32';
+  var APP_VERSION = '2.33';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.33', items: ['Daily numbers are rounded to friendly amounts, like 45 or 115 instead of 43 or 113. The last day before each sub-deadline takes whatever is left, so the total still comes out exact.'] },
     { v: '2.32', items: ['The DEADLINE name and the gear sit a little lower, clear of the blur at the top of the iPhone screen.',
       'The header and the tab bar are plain black. The laser lines stay in the middle.',
       'An invite opens at the very top of the page, with the logo in view.'] },

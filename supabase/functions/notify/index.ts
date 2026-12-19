@@ -303,9 +303,27 @@ import webpush from 'npm:web-push@3.6.7';
     return cp && cp.day === day ? cp : null;
   }
 
+  // Daily numbers are rounded to friendly steps (90 or 115, not 91 or 113; steps of 1 under 10, 5 under 1,000, then 10, then 50) while there is more than one active day
+  // left before the next checkpoint. They round to the nearest step, so the plan stays honest: each new day is
+  // worked out again from what is actually left, and the last day before a checkpoint takes the exact remainder.
+  function friendlyStep(x) { return x < 10 ? 1 : x < 1000 ? 5 : x < 5000 ? 10 : 50; }
+  function friendly(plan, x, daysLeft) {
+    if (plan.decimals || !(daysLeft > 1) || !(x > EPS)) return roundUp(plan, x);
+    var step = friendlyStep(x), n = Math.round(x / step) * step;
+    return n > 0 ? n : roundUp(plan, x);
+  }
+  // A day's target, rounded: friendly while days remain, exact on the last day before a checkpoint.
+  function roundedTarget(plan, day, doneBefore) {
+    var x = rawTarget(plan, day, doneBefore);
+    return friendly(plan, x, lastLeft);
+  }
+
   // ---------- targets ----------
-  // What `day` requires, given the total done before it. Not rounded.
+  // What `day` requires, given the total done before it. Not rounded. Also notes, in lastLeft, how many active
+  // days (counting this one) remain before the checkpoint it works toward.
+  var lastLeft = 0;
   function rawTarget(plan, day, doneBefore) {
+    lastLeft = 0;
     if (plan.loose || !isActive(plan, day)) return 0;
     var base = doneBefore, carried = 0;
     if (plan.mode === 'next') {
@@ -316,17 +334,17 @@ import webpush from 'npm:web-push@3.6.7';
     for (var i = firstCheckpointFrom(plan, day); i < plan.checkpoints.length; i++) {
       var cp = plan.checkpoints[i];
       var owed = cp.cum - base, daysLeft = activeBetween(plan, day, cp.day);
-      if (owed > EPS && daysLeft > 0) return carried + owed / daysLeft;
+      if (owed > EPS && daysLeft > 0) { lastLeft = daysLeft; return carried + owed / daysLeft; }
     }
     return carried;
   }
-  function targetOn(plan, day) { return roundUp(plan, rawTarget(plan, day, doneThrough(plan, day - 1))); }
+  function targetOn(plan, day) { return roundedTarget(plan, day, doneThrough(plan, day - 1)); }
 
   // The plan from `from` to the deadline if every day's target is hit exactly.
   function simulate(plan, from, doneBefore) {
     var out = [], done = doneBefore;
     for (var day = Math.max(from, plan.start); day <= plan.end; day++) {
-      var target = roundUp(plan, rawTarget(plan, day, done));
+      var target = roundedTarget(plan, day, done);
       done += target;
       out.push({ day: day, key: dayToKey(day), target: target, active: isActive(plan, day), cumAfter: done });
     }
@@ -365,8 +383,8 @@ import webpush from 'npm:web-push@3.6.7';
     // so this matches the ring on the Today card.
     var afterToday = activeBetween(plan, today + 1, endDay);
     var leftToday = todayOpen && today >= plan.start ? Math.max(0, targetOn(plan, today) - (doneNow - doneBefore)) : 0;
-    var paceNow = leftNow <= 0 ? 0 : todayOpen && afterToday > 0 && doneNow > doneBefore ? roundUp(plan, Math.max(0, need - leftToday) / afterToday)
-      : roundUp(plan, need / leftNow);
+    var paceNow = leftNow <= 0 ? 0 : todayOpen && afterToday > 0 && doneNow > doneBefore ? friendly(plan, Math.max(0, need - leftToday) / afterToday, afterToday)
+      : friendly(plan, need / leftNow, leftNow);
     return {
       kind: kind, name: name, startDay: startDay, endDay: endDay, startKey: dayToKey(startDay), endKey: dayToKey(endDay),
       cum: cum,                                                  // running total owed by the end of the period
@@ -375,7 +393,7 @@ import webpush from 'npm:web-push@3.6.7';
       need: need,                                                // still to go, including anything carried in
       carried: Math.max(0, whole(need - Math.max(0, planned - doneIn))), // the part of `need` owed from before this period
       activeLeft: daysLeft,                                      // active days left, counting today
-      pace: daysLeft > 0 ? roundUp(plan, (cum - doneBefore) / daysLeft) : 0, // this morning's number per day
+      pace: daysLeft > 0 ? friendly(plan, (cum - doneBefore) / daysLeft, daysLeft) : 0, // this morning's number per day (friendly, like the ring)
       leftNow: leftNow,                                          // active days still to work on
       todayCounts: todayOpen,                                    // is today one of them?
       paceNow: paceNow,                                          // what's left, split over those days

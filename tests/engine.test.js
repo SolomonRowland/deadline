@@ -10,7 +10,7 @@ function goal(over) {
 test('even split with no sub-deadlines', () => {
   const s = E.summary(goal(), '2027-01-01');
   assert.equal(s.totalDays, 365);
-  assert.equal(s.todayTarget, 274); // 100000 / 365 = 273.97, rounded up
+  assert.equal(s.todayTarget, 275); // 100000 / 365 = 273.97, shown as a friendly 275
   assert.equal(s.dayNum, 1);
 });
 
@@ -43,7 +43,7 @@ test('taking Saturday and Sunday off spreads the week over 5 days (500/day)', ()
 test('a short day spreads the shortfall over the rest of the week', () => {
   // Week target 2500 over 7 days = 357.14/day. Do only 25 on Monday.
   const s = E.summary(fourWeeks({ logs: { '2027-01-04': 25 } }), '2027-01-05');
-  assert.equal(s.todayTarget, Math.ceil((2500 - 25) / 6)); // 413
+  assert.equal(s.todayTarget, 415); // (2500 - 25) / 6 = 412.5, shown as 415
 });
 
 test('catch-up-tomorrow mode puts the whole shortfall on the next day', () => {
@@ -54,7 +54,7 @@ test('catch-up-tomorrow mode puts the whole shortfall on the next day', () => {
   g.logs['2027-01-07'] = 300;
   assert.equal(E.summary(g, '2027-01-08').todayTarget, 575); // still 275 behind
   g.logs['2027-01-08'] = 600;
-  assert.equal(E.summary(g, '2027-01-09').todayTarget, 288); // 25 ahead now: the 575 left this week over 2 days
+  assert.equal(E.summary(g, '2027-01-09').todayTarget, 290); // 25 ahead now: the 575 left this week over 2 days (287.5, shown as 290)
 });
 
 test('a big day lowers the following targets', () => {
@@ -66,13 +66,13 @@ test('a big day lowers the following targets', () => {
 test('being ahead of the week still respects later checkpoints', () => {
   // Finish the whole first week on Monday: Tuesday still needs pace for week 2.
   const s = E.summary(fourWeeks({ logs: { '2027-01-04': 2500 } }), '2027-01-05');
-  assert.equal(s.todayTarget, Math.ceil(2500 / 13)); // 5000 cum by the 17th over 13 days
+  assert.equal(s.todayTarget, 190); // 5000 cum by the 17th over 13 days: 192.3, shown as 190
 });
 
 test('standing days off shrink the schedule, not the goal', () => {
   const g = fourWeeks({ offDays: [0] }); // never Sundays
   const s = E.summary(g, '2027-01-04');
-  assert.equal(s.todayTarget, Math.ceil(2500 / 6));
+  assert.equal(s.todayTarget, 415); // 2500 / 6 = 416.7, shown as 415
   assert.equal(E.summary(g, '2027-01-10').isRest, true);
 });
 
@@ -131,7 +131,7 @@ test('a custom total bends the pace line on both sides of it', () => {
   assert.equal(at('2027-03-31'), 30000);
   assert.equal(at('2027-04-30'), Math.round(30000 + 70000 * 30 / 275));
   assert.equal(at('2027-12-31'), 100000);
-  assert.equal(E.summary(g, '2027-01-01').todayTarget, Math.ceil(30000 * 31 / 90 / 31)); // 334 a day in Q1
+  assert.equal(E.summary(g, '2027-01-01').todayTarget, 335); // 333.3 a day in Q1, shown as 335
   assert.equal(E.summary(Object.assign({}, g, { logs: { '2027-03-31': 30000 } }), '2027-04-01').todayTarget, Math.ceil(70000 / 275)); // 255 after
 });
 
@@ -146,7 +146,7 @@ test('planning days off does not change ahead or behind', () => {
   const withRest = E.summary(fourWeeks({ logs, restDays: { '2027-01-09': true, '2027-01-10': true } }), '2027-01-06');
   assert.ok(Math.abs(plain.aheadBy) < 1);
   assert.ok(Math.abs(withRest.aheadBy) < 1);
-  assert.equal(withRest.todayTarget, Math.ceil((2500 - 714) / 3)); // rest of the week over Wed-Fri
+  assert.equal(withRest.todayTarget, 595); // rest of the week over Wed-Fri: 595.3, shown as 595
 });
 
 test('catch-up-tomorrow mode still spreads planned days off ahead of time', () => {
@@ -154,7 +154,7 @@ test('catch-up-tomorrow mode still spreads planned days off ahead of time', () =
   assert.equal(E.summary(g, '2027-01-04').todayTarget, 500);
   // Skipping the weekend without planning it puts all of it on Monday: 2 missed days + Monday's own share.
   const skipped = fourWeeks({ catchUp: 'next', logs: { '2027-01-04': 358, '2027-01-05': 358, '2027-01-06': 357, '2027-01-07': 357, '2027-01-08': 356 } });
-  assert.equal(E.summary(skipped, '2027-01-11').todayTarget, Math.ceil(714 + 2500 / 7));
+  assert.equal(E.summary(skipped, '2027-01-11').todayTarget, 1070); // 714 + 357.1 = 1071.1, shown as 1070
 });
 
 // ---------- stats ----------
@@ -171,9 +171,9 @@ test('streak counts hit days, skips days off, and does not punish an unfinished 
 test('odd inputs never throw', () => {
   assert.equal(E.summary(goal({ start: '', end: '' }), '2027-01-01').status !== undefined, true);
   assert.equal(E.summary(goal({ end: '2026-01-01' }), '2027-01-01').totalDays, 1);
-  assert.equal(E.summary(goal({ offDays: [0, 1, 2, 3, 4, 5, 6] }), '2027-01-01').todayTarget, 274);
+  assert.equal(E.summary(goal({ offDays: [0, 1, 2, 3, 4, 5, 6] }), '2027-01-01').todayTarget, 275);
   assert.equal(E.summary(goal({ target: 0 }), '2027-01-01').todayTarget, 0);
-  assert.equal(E.summary(goal({ cadences: [{ type: 'days', n: 0 }] }), '2027-01-01').todayTarget, 274);
+  assert.equal(E.summary(goal({ cadences: [{ type: 'days', n: 0 }] }), '2027-01-01').todayTarget, 274); // a checkpoint every day: each day is exact
 });
 
 test('small goals use one decimal place', () => {
@@ -287,4 +287,30 @@ test('a sub-deadline card adds up: done plus to go equals its total, counted fro
   assert.strictEqual(week.need, week.planned - week.doneIn + week.carried);
   const shares = ['2026-12-15', '2026-12-21', '2026-12-28'].map(d => E.summary(goal, d).periods[0].planned);
   assert.strictEqual(shares.reduce((a, b) => a + b, 0), 517);
+});
+
+test('daily numbers are friendly, and the plan still lands every checkpoint exactly', () => {
+  const steps = (x) => x < 10 ? 1 : x < 1000 ? 5 : x < 5000 ? 10 : 50;
+  const cases = [
+    { target: 1000, start: '2026-12-15', end: '2026-12-31', logs: { '2026-12-15': 60, '2026-12-16': 80, '2026-12-17': 77 } },
+    { target: 100000, start: '2027-01-01', end: '2027-12-31', cadences: [{ type: 'weekly' }, { type: 'monthly' }] },
+    { target: 8400, start: '2027-01-04', end: '2027-01-31', cadences: [{ type: 'weekly' }], catchUp: 'next', logs: { '2027-01-06': 25 } },
+    { target: 517, start: '2026-12-15', end: '2026-12-31', offDays: [0] },
+  ];
+  cases.forEach((c, n) => {
+    const g = goal(c), today = c.logs ? '2026-12-18' : c.start;
+    const s = E.summary(g, today), plan = s.plan, keys = Object.keys(s.targets).map(Number).sort((a, b) => a - b);
+    let cum = 0, odd = 0, days = 0;
+    keys.forEach((d) => {
+      const t = s.targets[d];
+      if (d < s.today) { cum = E.doneThrough(plan, d); return; }
+      cum += t;
+      if (t > 0) { days++; const cp = plan.checkpoints.find((x) => x.day >= d); const left = E.activeBetween(plan, d, cp.day); if (left > 1 && t % steps(t) !== 0) odd++; }
+      const cp = plan.checkpoints.find((x) => x.day === d);
+      if (cp && d >= s.today) assert.ok(cum >= cp.cum - 1e-6, 'case ' + n + ': checkpoint on day ' + d + ' is met (' + cum + ' of ' + cp.cum + ')');
+    });
+    assert.strictEqual(odd, 0, 'case ' + n + ': every day before a checkpoint\'s last day is a friendly number');
+    assert.ok(Math.abs(cum - plan.total) < 1e-6, 'case ' + n + ': the plan adds up to the goal exactly (' + cum + ')');
+    assert.ok(days > 0);
+  });
 });

@@ -17,8 +17,8 @@ test('a goal has a report once it is reached or its deadline has passed, not bef
 });
 
 test('every day is hit, partial, missed, off or free, and the counts add up', () => {
-  // 10 days with one planned day off, so 34 a day. Day 3 missed, day 4 partial, day 6 off, reached on day 9, day 10 free.
-  const logs = { '2027-01-04': 34, '2027-01-05': 34, '2027-01-07': 10, '2027-01-08': 60, '2027-01-10': 60, '2027-01-11': 60, '2027-01-12': 42 };
+  // 10 days with one planned day off: 33.3 a day, shown as a friendly 35. Day 3 missed, day 4 partial, day 6 off, reached on day 9, day 10 free.
+  const logs = { '2027-01-04': 35, '2027-01-05': 35, '2027-01-07': 10, '2027-01-08': 60, '2027-01-10': 60, '2027-01-11': 60, '2027-01-12': 40 };
   const r = R.build(E, goal({ logs, restDays: { '2027-01-09': true } }), '2027-01-20');
   assert.deepStrictEqual(r.days.map((d) => d.status), ['hit', 'hit', 'missed', 'partial', 'hit', 'off', 'hit', 'hit', 'hit', 'free']);
   assert.deepStrictEqual(r.counts, { hit: 6, partial: 1, missed: 1, off: 1, free: 1 });
