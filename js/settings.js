@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.34';
+  var APP_VERSION = '2.35';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.35', items: ['Invites end with a one-line how-to for getting the app on an iPhone.'] },
     { v: '2.34', items: ['Doing today\'s number now shows On Track instead of Behind, and a big day shows how far ahead you are right away.',
       'Daily numbers round up to friendly amounts, so doing the number shown always keeps you on plan.',
       'Past days are judged on what they actually needed, and the "you\'d finish with about" line counts today.'] },

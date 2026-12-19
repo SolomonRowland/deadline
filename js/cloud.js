@@ -597,9 +597,11 @@
   function shareText() {
     var link = C.inviteLink || {}, who = ((C.user && C.profiles[C.user.id]) || {}).name || 'A friend';
     var goal = C.app.state().goals.filter(function (g) { return g.id === link.goalId; })[0];
-    if (!goal) return who + ' has invited you to follow along on Deadline.';
+    // A short how-to under every invite, so the person ends up with the app on their phone, not a browser tab.
+    var getIt = '\n\nTo get the app: open the link in Safari, tap Share, then Add to Home Screen.';
+    if (!goal) return who + ' has invited you to follow along on Deadline.' + getIt;
     var F = D.fmt, by = F.shortDate(goal.end) + ', ' + String(goal.end).slice(0, 4);
-    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + '\n' + F.num(+goal.target) + (goal.unit ? ' ' + goal.unit : '') + ' by ' + by;
+    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + '\n' + F.num(+goal.target) + (goal.unit ? ' ' + goal.unit : '') + ' by ' + by + getIt;
   }
   // The link goes first, with the words under it. Text that begins with a link reads, to the iPhone, as one
   // long link: it throws the line breaks away and sends only that, so the words vanish. An invisible
