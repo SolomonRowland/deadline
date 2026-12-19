@@ -606,3 +606,4 @@ html, body, #app { touch-action: pan-x pan-y; }
 .top { padding-top: calc(var(--safe-t) + 12px + min(28px, var(--safe-t))); }
 /* The header and the tab bar are plain: the laser lines stay in the scrolling middle and stop at the bars. */
 .chrome-fx { display: none; }
+.ring-big.ring-word { font-size: 30px; letter-spacing: .01em; }

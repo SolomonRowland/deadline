@@ -186,7 +186,7 @@
     } else if (!(s.todayTarget > 0)) {
       inner = '<div class="ring-big">✓</div><div class="ring-sub">Nothing due today</div>';
     } else if (s.todayLeft <= 0) {
-      inner = '<div class="ring-big">✓</div><div class="ring-sub">' + num(s.doneToday) + ' of ' + num(s.todayTarget) + '</div>';
+      inner = '<div class="ring-big ring-word">Completed</div><div class="ring-sub">' + num(s.doneToday) + ' of ' + num(s.todayTarget) + '</div>';
     } else {
       inner = '<div class="ring-big">' + num(s.todayLeft) + '</div><div class="ring-sub">left of ' + num(s.todayTarget) + '</div>';
     }
