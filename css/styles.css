@@ -607,3 +607,12 @@ html, body, #app { touch-action: pan-x pan-y; }
 /* The header and the tab bar are plain: the laser lines stay in the scrolling middle and stop at the bars. */
 .chrome-fx { display: none; }
 .ring-big.ring-word { font-size: 30px; letter-spacing: .01em; }
+
+/* Team: one bordered row per person, so it is clear whose row you are tapping. */
+.team .list { display: flex; flex-direction: column; gap: 10px; }
+.team .list > li { padding: 0; border: 0; }
+.mate { padding: 12px 14px; border: 1px solid var(--laser-edge); border-radius: var(--r); background: var(--surface); box-shadow: 0 0 10px var(--glow-soft); }
+.mate.cur { border-color: var(--laser); }
+.mate-row b { display: inline-flex; align-items: center; gap: 6px; }
+.mate-go { display: inline-flex; align-items: center; gap: 4px; }
+.mate-go .icon { width: 16px; height: 16px; color: var(--laser-text); }

@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.36';
+  var APP_VERSION = '2.37';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.37', items: ['Each teammate has a clear row of their own, with a red outline. Tap one to see their days.', 'The Team list also shows on the goal page.'] },
     { v: '2.36', items: ['When today\'s number is done, the ring on Today says Completed instead of showing a checkmark.'] },
     { v: '2.35', items: ['Invites end with a one-line how-to for getting the app on an iPhone.'] },
     { v: '2.34', items: ['Doing today\'s number now shows On Track instead of Behind, and a big day shows how far ahead you are right away.',

@@ -266,7 +266,7 @@
       var todayText = !live ? '' : s.isRest ? 'Day Off' : num(s.doneToday) + ' / ' + num(s.todayTarget) + ' today';
       var pace = live && s.dayNum > 1 ? paceText(s) : { text: '', cls: '' };
       return '<li><button class="mate' + (row.id === viewed ? ' cur' : '') + '" data-act="who" data-user="' + row.id + '">' +
-        '<span class="mate-row"><b>' + esc(D.cloud.nameOf(row.id)) + '</b><span class="n">' + num(s.done) + '</span></span>' +
+        '<span class="mate-row"><b>' + esc(D.cloud.nameOf(row.id)) + '</b><span class="mate-go"><span class="n">' + num(s.done) + '</span>' + icon('chevron') + '</span></span>' +
         bar(s.percent, s.percent >= 100) +
         '<span class="mate-row muted small"><span>' + todayText + '</span><span class="' + (pace.cls ? pace.cls + '-t' : '') + '">' + pace.text + '</span></span></button></li>';
     }).join('') + '</ul><p class="muted small">Tap someone to see their days.</p></section>';
@@ -390,6 +390,7 @@
       '<div class="period-nums"><span class="n">' + num(s.done) + '</span><span class="muted"> / ' + num(s.target) + ' ' + esc(F.unit(view)) + '</span></div>' +
       bar(s.percent, s.percent >= 100, true) + '<div class="hero-foot"><span>' + num(s.percent, 1) + '%</span><span>' + num(s.remaining) + ' to go · by ' + esc(F.shortDate(view.end)) + '</span></div></section>';
     h += reportCard(view, s);
+    h += team(goal, s.todayKey);
     s.periods.forEach(function (p, i) { if (p.kind !== 'final') h += periodCard(s, p, i); });
     h += plan(goal, view, s);
     h += '<section class="rows">' +
