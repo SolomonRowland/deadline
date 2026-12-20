@@ -616,3 +616,5 @@ html, body, #app { touch-action: pan-x pan-y; }
 .mate-row b { display: inline-flex; align-items: center; gap: 6px; }
 .mate-go { display: inline-flex; align-items: center; gap: 4px; }
 .mate-go .icon { width: 16px; height: 16px; color: var(--laser-text); }
+.team-all { width: 100%; margin-top: 10px; }
+.ring-big.ring-word { text-align: center; line-height: 1.1; max-width: 80%; }

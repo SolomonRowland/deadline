@@ -315,6 +315,7 @@
     },
     page: function (b) { go({ pageFrom: ui.tab, tab: 'settings', page: b.getAttribute('data-page'), guide: null }); },
     'open-goal': function (b) { state.currentId = b.getAttribute('data-id'); S.save(); R.schedule(); go({ goalPage: true, report: false, who: null, calMonth: null }); },
+    'team-all': function () { go({ tab: 'goals', goalPage: true, report: false, calMonth: null }); },
     'goals-back': function () { go({ goalPage: false, report: false }); },
     report: function () { go({ report: true, sheet: null }); },
     'report-back': function () { go({ report: false }); },

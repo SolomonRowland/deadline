@@ -138,7 +138,7 @@
       return h + '<section class="card"><h2>' + (s.remaining <= 0 ? 'You Made It' : 'Deadline Passed') + '</h2>' +
         '<p>' + num(s.done) + ' of ' + num(s.target) + ' ' + unit + '. Add your next goal on the Goals tab.</p></section>' + reportCard(view, s) + statsCard(s);
     }
-    h += recapCard(view, s) + reportCard(view, s) + todayCard(goal, s) + D.views.team(goal, s.todayKey);
+    h += recapCard(view, s) + reportCard(view, s) + todayCard(goal, s) + D.views.team(goal, s.todayKey, true);
     s.periods.forEach(function (p, i) { h += periodCard(s, p, i); });
     if (S.canEdit(goal) && s.kind !== 'event') h += '<button class="add-sub" data-act="add-sub">+ Add a Sub-Deadline</button>';
     return h + statsCard(s);
@@ -178,13 +178,13 @@
       inner = '<div class="ring-big">Rest</div><div class="ring-sub">' + (s.doneToday ? num(s.doneToday) + ' logged anyway' : 'day off') + '</div>';
       fraction = 1;
     } else if (s.done >= s.target) {
-      inner = '<div class="ring-big">✓</div><div class="ring-sub">Goal Reached</div>';
+      inner = '<div class="ring-big ring-word">Goal Reached</div><div class="ring-sub">' + num(s.done) + ' of ' + num(s.target) + '</div>';
       fraction = 1;
     } else if (s.kind === 'count') {
       inner = '<div class="ring-big">' + num(s.remaining) + '</div><div class="ring-sub">to go</div>';
       fraction = s.target ? s.done / s.target : 0;
     } else if (!(s.todayTarget > 0)) {
-      inner = '<div class="ring-big">✓</div><div class="ring-sub">Nothing due today</div>';
+      inner = '<div class="ring-big ring-word">All Clear</div><div class="ring-sub">Nothing due today</div>';
     } else if (s.todayLeft <= 0) {
       inner = '<div class="ring-big ring-word">Completed</div><div class="ring-sub">' + num(s.doneToday) + ' of ' + num(s.todayTarget) + '</div>';
     } else {
@@ -252,7 +252,9 @@
   }
 
   // Everyone taking part in a shared deadline, side by side.
-  function team(goal, todayKey) {
+  // On Today a big team shows its top five (plus you and whoever you're viewing); the goal page lists everyone.
+  var TEAM_SHORT = 5;
+  function team(goal, todayKey, short) {
     if (!S.shared(goal) || !goal.people) return '';
     var ids = Object.keys(goal.people).filter(function (id) { return goal.people[id].role !== 'viewer'; });
     if (ids.length < 2 && S.takesPart(goal)) return '';
@@ -261,7 +263,12 @@
       var person = goal.people[id];
       return { id: id, s: E.summary(Object.assign({}, goal, { logs: person.logs || {}, restDays: person.restDays || {} }), todayKey) };
     }).sort(function (a, b) { return b.s.done - a.s.done; });
-    return '<section class="card team"><h2>Team</h2><ul class="list">' + rows.map(function (row) {
+    var shown = rows, hidden = 0;
+    if (short && rows.length > TEAM_SHORT + 1) {
+      shown = rows.filter(function (row, i) { return i < TEAM_SHORT || row.id === S.me() || row.id === viewed; });
+      hidden = rows.length - shown.length;
+    }
+    return '<section class="card team"><h2>Team</h2><ul class="list">' + shown.map(function (row) {
       var s = row.s, live = s.status === 'active';
       var todayText = !live ? '' : s.isRest ? 'Day Off' : num(s.doneToday) + ' / ' + num(s.todayTarget) + ' today';
       var pace = live && s.dayNum > 1 ? paceText(s) : { text: '', cls: '' };
@@ -269,7 +276,9 @@
         '<span class="mate-row"><b>' + esc(D.cloud.nameOf(row.id)) + '</b><span class="mate-go"><span class="n">' + num(s.done) + '</span>' + icon('chevron') + '</span></span>' +
         bar(s.percent, s.percent >= 100) +
         '<span class="mate-row muted small"><span>' + todayText + '</span><span class="' + (pace.cls ? pace.cls + '-t' : '') + '">' + pace.text + '</span></span></button></li>';
-    }).join('') + '</ul><p class="muted small">Tap someone to see their days.</p></section>';
+    }).join('') + '</ul>' +
+      (hidden ? '<button class="ghost team-all" data-act="team-all">See All ' + num(rows.length) + '</button>' : '') +
+      '<p class="muted small">Tap someone to see their days.</p></section>';
   }
 
   // ---------- Calendar ----------
@@ -774,7 +783,7 @@
       '<p class="muted small">' + (r.reached ? 'A one-page certificate of completion, and a separate full record with every day, week and month.'
         : 'A one-page final report, and a separate full record with every day, week and month.') + '</p>' +
       '<div class="btns stack"><button class="primary" data-act="pdf" data-kind="certificate">' + (r.reached ? 'Download Certificate (PDF)' : 'Download Final Report (PDF)') + '</button>' +
-      '<button class="ghost" data-act="pdf" data-kind="record">Download Full Record (PDF)</button></div></section>';
+      '<button class="ghost" data-act="pdf" data-kind="record">Download Data Report (PDF)</button></div></section>';
     if (kind === 'count' && r.wins.length) {
       h += '<section class="card"><h2>Each One</h2><ul class="list span-list">' + r.wins.map(function (w, i) {
         return '<li><span class="span-name"><b>' + esc(w.note || unit + ' ' + (i + 1)) + '</b><span class="muted small">' + esc(F.longDate(w.key)) + '</span></span>' +

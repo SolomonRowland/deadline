@@ -49,7 +49,7 @@
           'Once the nearest checkpoint is covered, extra work counts toward the next one.'
         ],
         notes: ['Example: 2,500 in a week with two days off leaves five active days, so 500 a day.',
-          'Targets are rounded up to a whole number so you never finish a hair short.'] },
+          'Targets are rounded up to a friendly number, like 45 or 115, so doing the number shown always keeps you on plan. The last day before a checkpoint takes whatever is left, so totals stay exact.'] },
       { id: 'subs', img: 'subs', alt: 'Sub-deadline cards for this week, this month and the full goal', title: 'Sub-Deadlines and Checkpoints', summary: 'Smaller finish lines on the way to the big one.',
         steps: [
           'Open the goal on the Goals tab and tap Edit.',
@@ -65,7 +65,7 @@
           'Miss a whole checkpoint and what\'s owed rolls into the next period.',
           'Do extra and it comes off the days ahead.'
         ],
-        notes: ['The Ahead or Behind tag on the Today tab compares your total as of last night with the pace line.'] },
+        notes: ['The tag on the Today tab compares your total with the pace line, and counts what you log today. Once today\'s number is done it says On Track, even while the plan is still spreading an earlier shortfall over the coming days.'] },
       { id: 'rest', img: 'rest', alt: 'A day opened from the Calendar with Take This Day Off', title: 'Days Off and Breaks', summary: 'Take a day or a whole trip off without breaking the plan.',
         steps: [
           'For today, tap Take Today Off on the Today tab.',
@@ -102,7 +102,7 @@
           'Tap the gear, then Share a Goal, and pick the goal. Or open the goal on the Goals tab, then People and Sharing.',
           'Tap Invite. Your phone\'s share sheet opens.',
           'Pick Messages, Mail or any other app and send it. The link works once and lasts 14 days.',
-          'When they join, a Team board appears on the Today tab. Tap a name to see that person\'s days.'
+          'When they join, a Team list appears on the Today tab and on the goal\'s page, with a row for each person. Tap a row to see that person\'s days. Everyone keeps their own count.'
         ],
         notes: ['Everyone on a shared goal works toward the same total and dates, each with their own count and days off.',
           'Only the owner can change the goal or remove people.'] },
@@ -126,7 +126,7 @@
         steps: [
           'When you reach your total, or the deadline passes, a "See Your Completion Report" row appears on Today and on the goal\'s page.',
           'The report shows how many days you hit, missed and took off, your longest streak, your best day and each month and week.',
-          'Tap Download Certificate for a one-page sideways certificate of completion, or Download Full Record for every day, week and month.'
+          'Tap Download Certificate for a one-page sideways certificate of completion, or Download Data Report for every day, week and month.'
         ],
         notes: ['On an iPhone the PDF opens in the share sheet. Choose Save to Files or Print from there.', 'The first PDF needs a connection. After that they work offline.'] },
       { id: 'trouble', title: 'Something Looks Wrong', summary: 'Quick fixes for the common ones.',
