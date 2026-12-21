@@ -393,3 +393,20 @@ test('the projection counts what is already logged today', () => {
   g.logs['2026-12-18'] = 200;
   assert.equal(Math.round(E.summary(g, '2026-12-18').projected), 150 + 200 + 50 * 13);
 });
+
+test('days off at the very end do not leave part of the goal unasked', () => {
+  // The last two days are off (a day off, then a standing Sunday off), after the last 2-day checkpoint.
+  const g = goal({ target: 4189, start: '2027-01-05', end: '2027-03-07', cadences: [{ type: 'days', n: 2 }],
+    restDays: { '2027-01-16': true, '2027-01-21': true, '2027-01-28': true, '2027-02-19': true, '2027-03-01': true, '2027-03-06': true },
+    offDays: [0], catchUp: 'next', weekStart: 0 });
+  const first = E.summary(g, g.start);
+  let plan = 0; for (let d = first.plan.start; d <= first.plan.end; d++) plan += first.targets[d] || 0;
+  assert.ok(plan >= 4189, 'the plan adds up to the goal, got ' + plan);
+  // Someone who does exactly the number shown every day reaches the goal.
+  let done = 0;
+  for (let d = E.keyToDay(g.start); d <= E.keyToDay(g.end); d++) {
+    const key = E.dayToKey(d), t = E.summary(g, key).todayTarget;
+    if (t > 0) { g.logs[key] = t; done += t; }
+  }
+  assert.ok(done >= 4189, 'exact follower reaches the goal, got ' + done);
+});

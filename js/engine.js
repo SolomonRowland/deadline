@@ -249,6 +249,12 @@
     // Count goals deal in whole ones: no daily target, and checkpoints round to a whole number.
     var loose = goal.kind === 'count';
     checkpoints.forEach(function (cp) { cp.cum = cp.isFinal ? total : loose ? Math.round(pace[cp.day - start]) : pace[cp.day - start]; });
+    // If every day after a checkpoint is a day off, nothing can be done after it, so the whole goal is due by
+    // that checkpoint. (Without this, taking the last days off left the final stretch's share never asked for.)
+    for (i = checkpoints.length - 2; i >= 0; i--) {
+      if (activeSum[count] - activeSum[checkpoints[i].day - start + 1] > 0) break;
+      checkpoints[i].cum = total;
+    }
 
     return {
       goal: goal, start: start, end: end, count: count, total: total,
