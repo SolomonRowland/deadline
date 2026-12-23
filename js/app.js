@@ -10,7 +10,9 @@
   // Redraw. Staying on the same screen, only what changed is touched, so typing, focus, scroll and
   // animations carry on undisturbed. Moving to another screen redraws it fresh.
   var lastScreen = null;
+  function onSizePage() { return ui.tab === 'settings' && ui.page === 'size'; }
   function render() {
+    if (S.size() !== S.savedSize() && !onSizePage()) S.trySize(null); // left without locking: back to the saved size
     var key = screenKey(), html = screen();
     if (key !== lastScreen || !$app.firstChild) $app.innerHTML = html;
     else { var next = document.createElement('div'); next.innerHTML = html; morphChildren($app, next); }
@@ -368,6 +370,10 @@
       armedDelete = null; deleteGoal(goal);
     },
     theme: function (b) { S.setTheme(b.getAttribute('data-id')); render(); },
+    'size-step': function (b) { S.trySize(S.size() + 0.05 * +b.getAttribute('data-step')); render(); },
+    'size-reset': function () { S.trySize(1); render(); },
+    'size-lock': function () { S.lockSize(); render(); toast('Size locked'); },
+    install: function () { if (!D.settings.install()) toast('Use your browser\'s menu to add it'); },
     ics: function (b, goal) { R.downloadCalendar(goal); },
     'notify-local': function () { R.askPermission().then(function (on) { R.schedule(); render(); if (!on) toast('Notifications are off. Add to Calendar still works.'); }); },
     'push-on': function (b) {
@@ -529,6 +535,19 @@
   document.addEventListener('touchmove', function (e) {
     if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault();
   }, { passive: false });
+  // The one place a pinch does something: on Settings, Screen Size it resizes the app, until the size is locked.
+  var pinch = null;
+  function spread(e) { var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+  document.addEventListener('touchstart', function (e) {
+    pinch = e.touches.length === 2 && onSizePage() ? { from: spread(e), size: S.size() } : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!pinch || e.touches.length !== 2 || !pinch.from) return;
+    var before = S.size();
+    S.trySize(pinch.size * spread(e) / pinch.from);
+    if (S.size() !== before) render();
+  }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(function (type) { document.addEventListener(type, function () { pinch = null; }, { passive: true }); });
   // A quick second tap zooms on some iPhones even with the setting off.
   var lastTap = 0;
   document.addEventListener('touchend', function (e) {

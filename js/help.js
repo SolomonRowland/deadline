@@ -34,10 +34,18 @@
         notes: ['The ring shows what\'s left today. It turns into a tick when today is covered.'] },
       { id: 'install', title: 'Put Deadline on Your Home Screen', summary: 'Opens full screen like any other app and works offline.',
         steps: [
-          'iPhone: open Deadline in Safari, tap the Share button, then Add to Home Screen.',
+          'In Safari, open Settings in Deadline, tap Add to Home Screen, then Open Share Page.',
+          'iPhone: scroll down the list and tap Add to Home Screen. If it isn\'t there, use Safari\'s own Share button.',
           'Android: open Deadline in Chrome, tap the three dots, then Add to Home screen or Install app.',
           'Open it from the new icon from now on.'
-        ] }
+        ] },
+      { id: 'size', title: 'Make Everything Bigger or Smaller', summary: 'Set the size that suits your phone and lock it.',
+        steps: [
+          'Tap the gear, then Screen Size.',
+          'Pinch the page with two fingers, or tap the minus and plus buttons.',
+          'Tap Lock This Size. The whole app stays that size on this phone until you change it.'
+        ],
+        notes: ['Leaving the page without locking puts the size back how it was.'] }
     ] },
     { title: 'How the Numbers Work', guides: [
       { id: 'math', title: 'How Your Daily Target Is Worked Out', summary: 'An even pace, adjusted for what you\'ve actually done.',

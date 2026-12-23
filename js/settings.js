@@ -3,9 +3,11 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.39';
+  var APP_VERSION = '2.40';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.40', items: ['Screen Size in Settings: pinch or tap to make everything bigger or smaller on your phone, then lock it.',
+      'Add to Home Screen in Settings opens your phone\'s share page and shows the steps.'] },
     { v: '2.39', items: ['Math check: if your last days before the deadline are days off, the plan now asks for everything before them.'] },
     { v: '2.38', items: ['The ring says Goal Reached or All Clear in words, like Completed.', 'On a big team, Today shows the top five and a See All button. The goal page lists everyone.', 'The report button is now Download Data Report, matching the file.', 'Help Center is up to date.'] },
     { v: '2.37', items: ['Each teammate has a clear row of their own, with a red outline. Tap one to see their days.', 'The Team list also shows on the goal page.'] },
@@ -108,6 +110,8 @@
         row('notifications', 'bell', 'Notifications', notifyLine()),
         row('share', 'people', 'Share a Goal', 'Invite someone to one of your goals'),
         row('appearance', 'look', 'Appearance', themeName()),
+        row('size', 'size', 'Screen Size', sizeName(S.savedSize())),
+        row('install', 'home', 'Add to Home Screen', R.installed() ? 'Already on this phone' : 'Open Deadline like any other app'),
         row('backup', 'save', 'Backup', D.cloud.user ? 'Saved in your account' : 'Save or restore a copy')
       ]) +
       group('Support', [
@@ -118,7 +122,7 @@
 
   // ---------- pages ----------
   var TITLES = { share: 'Share a Goal', people: 'People and Sharing', notifications: 'Notifications', quick: 'Quick-Add Buttons', account: 'Account',
-    appearance: 'Appearance', backup: 'Backup', help: 'Help Center', about: 'About' };
+    appearance: 'Appearance', size: 'Screen Size', install: 'Add to Home Screen', backup: 'Backup', help: 'Help Center', about: 'About' };
 
   // ---------- quick-add buttons ----------
   var DEFAULT_QUICK = [10, 25, 50, 100];
@@ -195,6 +199,49 @@
     }).join('') + '</section><p class="muted small center">The look is saved on this phone.</p>';
   }
 
+  // ---------- screen size ----------
+  function sizeName(n) { return n === 1 ? 'Normal' : Math.round(n * 100) + '%'; }
+  function sizePage() {
+    var n = S.size(), saved = S.savedSize(), changed = n !== saved;
+    return '<section class="card size-card"><h2>Make It Fit Your Phone</h2>' +
+      '<p class="muted">Pinch this page with two fingers, or use the buttons. When it looks right, lock it and the whole app stays that size.</p>' +
+      '<div class="size-row"><button class="ghost" data-act="size-step" data-step="-1" aria-label="Smaller"' + (n <= S.SIZE_MIN ? ' disabled' : '') + '>−</button>' +
+      '<b class="size-now" aria-live="polite">' + Math.round(n * 100) + '%</b>' +
+      '<button class="ghost" data-act="size-step" data-step="1" aria-label="Bigger"' + (n >= S.SIZE_MAX ? ' disabled' : '') + '>+</button></div>' +
+      '<p class="small center size-state ' + (changed ? 'muted' : 'good-t') + '">' + (changed ? 'Not locked yet' : 'Locked at ' + (n === 1 ? 'the normal size' : sizeName(n))) + '</p>' +
+      '<div class="btns"><button class="primary" data-act="size-lock"' + (changed ? '' : ' disabled') + '>Lock This Size</button>' +
+      '<button class="ghost" data-act="size-reset"' + (n === 1 ? ' disabled' : '') + '>Normal Size</button></div></section>' +
+      '<p class="muted small center">Only changes this phone. Everyone else keeps their own size.</p>';
+  }
+
+  // ---------- add to home screen ----------
+  var installEvent = null;
+  // Android and computers hand over a real install prompt. iPhones have none, so there we open the share page.
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvent = e; });
+  window.addEventListener('appinstalled', function () { installEvent = null; });
+  function install() {
+    if (installEvent) { var ask = installEvent; installEvent = null; ask.prompt(); return true; }
+    if (!navigator.share) return false;
+    // Only the address goes along: with words added, the phone treats it as a message instead of a web page.
+    navigator.share({ url: location.origin + location.pathname }).catch(function () { /* closed */ });
+    return true;
+  }
+  function installPage() {
+    if (R.installed()) {
+      return '<section class="card"><h2>You\'re All Set</h2><p class="muted">Deadline is already on this phone\'s Home Screen, and you\'re using it from there now.</p>' +
+        (navigator.share ? '<p class="muted">Know someone who\'d use it? Send them the app.</p><div class="btns"><button class="primary" data-act="install">Share the App</button></div>' : '') + '</section>';
+    }
+    var button = navigator.share || installEvent ? '<div class="btns"><button class="primary" data-act="install">' + (installEvent ? 'Install Deadline' : 'Open Share Page') + '</button></div>' : '';
+    if (R.isIos()) {
+      return '<section class="card"><h2>On Your iPhone</h2><p class="muted">Deadline opens full screen from its own icon, and can send you notifications.</p>' + button +
+        '<ol class="steps"><li>Tap Open Share Page.</li><li>Scroll down and tap Add to Home Screen. If you don\'t see it, tap View More first.</li><li>Tap Add.</li></ol></section>' +
+        '<section class="card"><h2>Not in the List?</h2><p class="muted">Some iPhones only show it from Safari\'s own Share button.</p>' +
+        '<ol class="steps"><li>Open Deadline in Safari.</li><li>Tap Safari\'s Share button at the bottom of the screen. If it isn\'t there, tap the three dots next to the address, then Share.</li><li>Tap Add to Home Screen, then Add.</li></ol></section>';
+    }
+    return '<section class="card"><h2>On This Device</h2><p class="muted">Deadline opens full screen from its own icon.</p>' + button +
+      '<ol class="steps"><li>Open your browser\'s menu, the three dots in Chrome.</li><li>Tap Add to Home screen or Install app.</li></ol></section>';
+  }
+
   function backupPage() {
     if (D.cloud.user) {
       return '<section class="card"><h2>Saved in your account</h2><p class="muted">Your goals sync to your account, so there\'s nothing to back up. Sign in on any phone to see them.</p>' +
@@ -223,6 +270,8 @@
       : name === 'quick' ? quickPage(goal)
       : name === 'account' ? D.cloud.accountPage()
       : name === 'appearance' ? appearancePage()
+      : name === 'size' ? sizePage()
+      : name === 'install' ? installPage()
       : name === 'backup' ? backupPage()
       : name === 'help' ? (inGuide ? D.help.guide(S.ui.guide) : D.help.list())
       : aboutPage();
@@ -233,5 +282,5 @@
 
   function render(goal) { return S.ui.page && TITLES[S.ui.page] ? page(goal) : list(goal); }
 
-  D.settings = { render: render, APP_VERSION: APP_VERSION, WHATS_NEW: WHATS_NEW, noteVersion: noteVersion, markSeen: markSeen, whatsNewCard: whatsNewCard, newer: newer, quickButtons: quickButtons, DEFAULT_QUICK: DEFAULT_QUICK };
+  D.settings = { render: render, install: install, APP_VERSION: APP_VERSION, WHATS_NEW: WHATS_NEW, noteVersion: noteVersion, markSeen: markSeen, whatsNewCard: whatsNewCard, newer: newer, quickButtons: quickButtons, DEFAULT_QUICK: DEFAULT_QUICK };
 })();

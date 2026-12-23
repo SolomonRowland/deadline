@@ -94,6 +94,33 @@
     applyTheme();
   }
 
+  // ---------- screen size ----------
+  // How big everything in the app is drawn on this phone. 1 is normal. Saved per phone, like the theme.
+  // `preview` is a size being tried out on the Screen Size page; it is only kept once the person locks it.
+  var SIZE_KEY = 'deadline.size', SIZE_MIN = 0.85, SIZE_MAX = 1.3, preview = null, kept = null;
+  function fitSize(n) { n = Math.round(n * 100) / 100; return n >= SIZE_MIN && n <= SIZE_MAX ? n : n > SIZE_MAX ? SIZE_MAX : n > 0 ? SIZE_MIN : 1; }
+  function savedSize() {
+    var saved = null;
+    if (kept != null) return kept;
+    try { saved = localStorage.getItem(SIZE_KEY); } catch (e) { /* normal size */ }
+    return saved ? fitSize(+saved) : 1;
+  }
+  function size() { return preview == null ? savedSize() : preview; }
+  function applySize() {
+    var n = size(), root = document.documentElement;
+    root.classList.toggle('sized', n !== 1);
+    root.classList.toggle('sized-down', n < 1);
+    if (n === 1) { root.style.removeProperty('--size'); root.style.removeProperty('--unsize'); }
+    else { root.style.setProperty('--size', n); root.style.setProperty('--unsize', Math.round(10000 / n) / 10000); }
+  }
+  function trySize(n) { preview = n == null ? null : fitSize(n); if (preview === savedSize()) preview = null; applySize(); }
+  function lockSize() {
+    var n = size();
+    kept = n; preview = null;
+    try { if (n === 1) localStorage.removeItem(SIZE_KEY); else localStorage.setItem(SIZE_KEY, String(n)); } catch (e) { /* this visit only */ }
+    applySize();
+  }
+
   // ---------- who can do what (shared deadlines) ----------
   function me() { return D.cloud && D.cloud.user ? D.cloud.user.id : null; }
   function shared(g) { return !!(me() && g && g.ownerId); }
@@ -156,9 +183,10 @@
   D.store = {
     state: state, ui: ui, save: save, current: current, goalById: goalById, replaceGoals: replaceGoals,
     clone: clone, newGoal: newGoal, newId: newId,
+    size: size, savedSize: savedSize, trySize: trySize, lockSize: lockSize, applySize: applySize, SIZE_MIN: SIZE_MIN, SIZE_MAX: SIZE_MAX,
     THEMES: THEMES, theme: theme, setTheme: setTheme, applyTheme: applyTheme,
     me: me, shared: shared, canEdit: canEdit, takesPart: takesPart, viewedUser: viewedUser, viewedGoal: viewedGoal, canLog: canLog
   };
   D.fmt = { DOW: DOW, esc: esc, num: num, short: short, parseNum: parseNum, inputNum: inputNum, plural: plural, shortDate: shortDate, longDate: longDate, dayLabel: dayLabel, unit: unit };
-  applyTheme();
+  applyTheme(); applySize();
 })();

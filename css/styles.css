@@ -618,3 +618,16 @@ html, body, #app { touch-action: pan-x pan-y; }
 .mate-go .icon { width: 16px; height: 16px; color: var(--laser-text); }
 .team-all { width: 100%; margin-top: 10px; }
 .ring-big.ring-word { text-align: center; line-height: 1.1; max-width: 80%; }
+
+/* Screen Size (Settings). Nothing here applies at the normal size. The bars keep their own edges and safe areas;
+   only what is inside them grows, so the header stays clear of the iPhone's blur and the tab bar stays put. */
+html.sized .view, html.sized .sheet, html.sized .moment, html.sized .viewing > *, html.sized .top > .top-row, html.sized .top > .goal-switch, html.sized .tabs > button { zoom: var(--size); }
+html.sized .view, html.sized .sheet { --safe-t: calc(env(safe-area-inset-top, 0px) * var(--unsize)); --safe-b: calc(env(safe-area-inset-bottom, 0px) * var(--unsize)); }
+html.sized .sheet { max-height: calc(86vh / max(1, var(--size))); }
+/* Fields never drop under 16px, or iPhones zoom in when one is tapped. */
+html.sized-down .view :is(input, select, textarea), html.sized-down .sheet :is(input, select, textarea) { zoom: var(--unsize); }
+.size-row { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 16px 0 6px; }
+.size-row .ghost { width: 56px; height: 56px; padding: 0; font-size: 26px; line-height: 1; }
+.size-now { min-width: 4em; text-align: center; font: 700 24px var(--head); font-variant-numeric: tabular-nums; }
+html.sized #rail { top: calc(var(--safe-t) + 96px * var(--size)); bottom: calc(76px * var(--size) + var(--safe-b)); }
+html.sized .chart-tip { white-space: normal; max-width: 100%; }

@@ -18,6 +18,8 @@
     people: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a4.5 4.5 0 0 1 4.5 4.5"/>',
     bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 21h4"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    size: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
+    home: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
     look: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
     save: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',
@@ -518,9 +520,17 @@
       '<div class="chart-tip" hidden></div></div>' +
       '<p class="muted small">Your running total against the steady pace to the deadline. Touch the chart to see a day.</p></section>';
   }
+  // Where something is on the screen, whatever the Screen Size setting. Older iPhones report positions inside a
+  // resized area in that area's own units, newer ones in screen units; the full-width middle tells which.
+  // `inner` is the width in the resized area's own units, for placing things inside it.
+  function trueBox(el) {
+    var b = el.getBoundingClientRect(), app = document.getElementById('app'), view = document.querySelector('main.view');
+    var k = app && view ? app.getBoundingClientRect().width / view.getBoundingClientRect().width || 1 : 1;
+    return { left: b.left * k, width: b.width * k, inner: b.width * k / S.size() };
+  }
   // Touch or hover: the day under the finger.
   function chartTip(chart, clientX) {
-    var svg = chart.querySelector('svg'), box = svg.getBoundingClientRect(), c = CHART;
+    var svg = chart.querySelector('svg'), box = trueBox(svg), c = CHART;
     var rows = chart.getAttribute('data-points').split(';').map(function (r) { return r.split(',').map(Number); });
     var frac = ((clientX - box.left) / box.width * c.w - c.left) / (c.w - c.left - c.right);
     var row = rows[Math.max(0, Math.min(rows.length - 1, Math.round(frac * (rows.length - 1))))];
@@ -531,7 +541,8 @@
     tip.hidden = false;
     tip.innerHTML = '<b>' + esc(F.shortDate(E.dayToKey(row[0]))) + '</b> You ' + num(row[1]) + ' · Pace ' + num(row[2]) +
       ' <span class="' + (diff >= 0 ? 'good-t' : 'bad-t') + '">' + (diff >= 0 ? '+' : '−') + num(Math.abs(diff)) + '</span>';
-    tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth, cx / c.w * box.width - tip.offsetWidth / 2)) + 'px';
+    tip.style.left = '0';
+    tip.style.left = Math.max(0, Math.min(box.inner - tip.offsetWidth, cx / c.w * box.inner - tip.offsetWidth / 2)) + 'px';
   }
 
   // ---------- moments ----------
