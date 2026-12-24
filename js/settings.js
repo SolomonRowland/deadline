@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.40';
+  var APP_VERSION = '2.41';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.41', items: ['Team alerts are grouped: three sets of 20 arrive as one alert for 60, about 15 to 30 minutes after the last set, and at most once an hour for each goal.'] },
     { v: '2.40', items: ['Screen Size in Settings: pinch or tap to make everything bigger or smaller on your phone, then lock it.',
       'Add to Home Screen in Settings opens your phone\'s share page and shows the steps.'] },
     { v: '2.39', items: ['Math check: if your last days before the deadline are days off, the plan now asks for everything before them.'] },
@@ -184,7 +185,7 @@
       toggle('weekly', !!p.weekly, 'Weekly Recap', 'Done against planned, streak, best day and next week\'s number.',
         '<div class="pref-row"><select data-change="pref-day" aria-label="Day"' + (p.weekly ? '' : ' disabled') + '>' + days + '</select>' + timeBox('weekly', p.weekly || lastTimes.weekly) + '</div>') +
       toggle('checkpoints', p.checkpoints, 'Sub-Deadline Heads-Up', '"2 days left in Q1, 1,200 to go."') +
-      toggle('team', p.team, 'Team Activity', 'When someone on a shared goal logs.') +
+      toggle('team', p.team, 'Team Activity', 'One alert after a teammate\'s workout, not one per set. At most one an hour for each goal.') +
       toggle('badge', p.badge, 'Number on the App Icon', 'How many goals still need something today.') +
       (example ? '<p class="example"><span class="muted small">This morning\'s would read</span><br>' + F.esc(example.body) + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Phone Calendar</h2><p class="muted small">Adds repeating reminders at your morning and evening times to your phone\'s calendar, through the deadline date. They ring even without an account.</p>' +

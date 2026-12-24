@@ -50,7 +50,7 @@ Live at https://deadline.roveloper.com. Setup steps for hosting and accounts are
 | `js/app.js` | Draws the current screen, handles taps, starts the app |
 | `js/config.js` | Supabase project URL and publishable key (blank means this phone only) |
 | `supabase/schema.sql` | Tables and access rules. Safe to run more than once |
-| `supabase/functions/` | `notify` (every 15 minutes) and `team-ping`. Built from `js/` by `tools/build_functions.py` |
+| `supabase/functions/` | `notify` (every 15 minutes, team alerts included) and `team-ping` (retired, answers older app versions). Built from `js/` by `tools/build_functions.py` |
 | `supabase/push-schedule.sql` | Runs `notify` every 15 minutes |
 | `sw.js` | Offline cache. Bump `VERSION` whenever a file changes |
 | `tools/build_preview.py` | Builds a single-file preview with no account features |

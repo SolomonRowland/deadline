@@ -93,6 +93,7 @@
           'Set the times. The weekly recap also lets you pick the day.'
         ],
         notes: ['The evening nudge only comes if today isn\'t covered yet, and nothing comes on days off.',
+          'Team Activity sends one alert after a teammate\'s workout with the total, not one for every set.',
           'The number on the app icon is how many goals still need something today.',
           'Add to Calendar puts your morning and evening times in your phone\'s calendar too, which works even without an account.'] },
       { id: 'once', img: 'once', alt: 'The Add Reminder form', title: 'Add a One-Time Reminder', summary: 'Any date and time, with a note.',

@@ -525,7 +525,7 @@ import webpush from 'npm:web-push@3.6.7';
 //   evening   'HH:MM' or null   a nudge only if today isn't covered yet
 //   weekly    'HH:MM' or null   a recap of the last 7 days, on `weeklyDay` (0 = Sunday)
 //   checkpoints  true/false     the sub-deadline heads-up
-//   team      true/false        "Alex just logged 450" on shared deadlines
+//   team      true/false        "Alex logged 100 push-ups" on shared deadlines, one alert per workout
 //   badge     true/false        how many goals still need something today, on the app icon
 //   reminders [{ id, date: 'YYYY-MM-DD', time: 'HH:MM', note }]   one-time reminders added on the calendar
 (function (root) {
@@ -658,12 +658,65 @@ import webpush from 'npm:web-push@3.6.7';
     return { messages: messages, lastSent: lastSent, badge: prefs.badge ? badge : 0 };
   }
 
-  // "Alex just logged 450 push-ups." for teammates.
-  function teamPing(goal, actorName, amount, doneToday) {
-    return {
-      kind: 'team', title: goal.name || 'Deadline', tag: 'deadline-team-' + goal.id,
-      body: (actorName || 'A teammate') + ' just logged ' + num(amount) + ' ' + unit(goal) + (doneToday > amount ? ', ' + num(doneToday) + ' today.' : '.')
-    };
+  // ---------- teammates ----------
+  // One alert per workout, not one per set. New work by teammates is held until nobody on the goal has logged for
+  // TEAM_QUIET minutes (or TEAM_LONGEST minutes have gone by), then sent as one message with the total. After that
+  // the goal stays quiet for TEAM_GAP minutes; anything logged meanwhile goes in the next message.
+  //   teams     [{ goal, people: [{ id, name, logs: [{ day, amount, at }] }] }]   recent logs, `at` in milliseconds
+  //   lastSent  this phone's memory. 't:<goal id>' holds { at: last alert, since: waiting since, who: { id: [day, amount told] } }
+  // The schedule runs every 15 minutes give or take a few seconds, so each time has a minute of slack.
+  var MINUTE = 60000, TEAM_QUIET = 14, TEAM_LONGEST = 59, TEAM_GAP = 59, TEAM_STALE = 45;
+  function teamDigest(teams, lastSent, now) {
+    lastSent = Object.assign({}, lastSent || {});
+    var messages = [];
+    teams.forEach(function (t) {
+      var key = 't:' + t.goal.id, old = lastSent[key] || {};
+      var st = Object.assign({ at: 0, since: 0 }, old, { who: Object.assign({}, old.who) });
+      var waiting = [], latest = 0;
+      t.people.forEach(function (p) {
+        var fresh = 0, last = null;
+        p.logs.slice().sort(function (a, b) { return a.day < b.day ? -1 : 1; }).forEach(function (l) {
+          var known = st.who[p.id];
+          if (known && l.day < known[0]) return;
+          // First time this phone hears of this person: work from a while ago is old news.
+          if (!known && now - l.at > TEAM_STALE * MINUTE) { st.who[p.id] = [l.day, l.amount]; return; }
+          if (!known) known = st.who[p.id] = [l.day, 0];
+          var told = known[0] === l.day ? known[1] : 0;
+          if (l.amount < told) { st.who[p.id] = [l.day, l.amount]; return; }   // corrected downwards: say nothing
+          if (l.amount > told) { fresh += l.amount - told; last = l; latest = Math.max(latest, l.at); }
+        });
+        if (last) waiting.push({ id: p.id, name: p.name, amount: fresh, last: last });
+      });
+      if (!waiting.length) st.since = 0;
+      else {
+        st.since = st.since || now;
+        var done = now - latest >= TEAM_QUIET * MINUTE || now - st.since >= TEAM_LONGEST * MINUTE;
+        if (done && now - st.at >= TEAM_GAP * MINUTE) {
+          messages.push(teamMessage(t.goal, waiting));
+          waiting.forEach(function (w) { st.who[w.id] = [w.last.day, w.last.amount]; });
+          st.at = now; st.since = 0;
+        }
+      }
+      if (Object.keys(st.who).length) lastSent[key] = st;
+    });
+    // Forget goals nobody has logged on for a few days.
+    var cutoff = new Date(now - 4 * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+    Object.keys(lastSent).forEach(function (k) {
+      if (k.indexOf('t:') !== 0) return;
+      var who = lastSent[k].who || {};
+      if (!Object.keys(who).some(function (id) { return who[id][0] >= cutoff; })) delete lastSent[k];
+    });
+    return { messages: messages, lastSent: lastSent };
+  }
+  // "Alex logged 60 push-ups, 160 today." With several people: "Alex logged 60 push-ups. Sam logged 40."
+  function teamMessage(goal, waiting) {
+    var list = waiting.slice().sort(function (a, b) { return b.amount - a.amount; }), rest = list.length - 3;
+    var body = list.slice(0, 3).map(function (w, i) {
+      return (w.name || 'A teammate') + ' logged ' + num(w.amount) + (i === 0 && goal.unit ? ' ' + goal.unit : '') +
+        (list.length === 1 && w.last.amount > w.amount ? ', ' + num(w.last.amount) + ' today.' : '.');
+    }).join(' ');
+    if (rest > 0) body += ' ' + rest + ' more ' + (rest === 1 ? 'teammate' : 'teammates') + ' logged too.';
+    return { kind: 'team', goalId: goal.id, title: goal.name || 'Deadline', tag: 'deadline-team-' + goal.id, body: body };
   }
 
   // The same deadline shape the app uses, from database rows.
@@ -682,37 +735,43 @@ import webpush from 'npm:web-push@3.6.7';
   var api = {
     DEFAULTS: DEFAULTS, withDefaults: withDefaults, localNow: localNow, due: due,
     morning: morning, evening: evening, weekly: weekly, checkpointLines: checkpointLines,
-    messages: due_messages, badgeCount: badgeCount, teamPing: teamPing, goalFromRows: goalFromRows
+    messages: due_messages, badgeCount: badgeCount, teamDigest: teamDigest, goalFromRows: goalFromRows
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineNotify = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 // ===== supabase/functions/_shared/run.js =====
-// The two server jobs, written against a small `db` and `send` so tests can run them without Supabase.
+// The server's job, written against a small `db` and `send` so tests can run them without Supabase.
 //
 // db.subscriptions()                 every saved phone: { endpoint, user_id, p256dh, auth, time_zone, prefs, last_sent }
-// db.subscriptionsFor(userIds)       the same, for some people
 // db.goalsFor(userId)                deadlines the person takes part in, with their own logs and days off
-// db.member(deadlineId, userId)      { role } or null
-// db.deadline(deadlineId)            the deadline row
-// db.members(deadlineId)             [{ user_id, role }]
-// db.loggedOn(deadlineId, userId, day)  amount logged that day
-// db.nameOf(userId)                  display name
+// db.teamActivity(sinceIso)          goals with logs since then: [{ row, members: [{ user_id, role }], names: { id: name },
+//                                    logs: [{ user_id, day, amount, updated_at }] }]
 // db.saveLastSent(endpoint, lastSent)
 // db.forget(endpoint)                the phone's subscription has expired
 // send(subscription, payload)        resolves 'sent' | 'gone' | 'failed'
 (function (root) {
   'use strict';
 
-  // Runs every 15 minutes: morning numbers, evening nudges and weekly recaps that are due.
+  var TEAM_HOURS = 4;   // how far back to look for teammates' work
+
+  // Runs every 15 minutes: morning numbers, evening nudges and weekly recaps that are due, and what teammates did.
   async function notifyAll(E, N, db, send, now) {
     var subs = await db.subscriptions(), goalsByUser = {}, report = { phones: subs.length, sent: 0, gone: 0, failed: 0 };
+    var zones = {}, activity = [];
+    subs.forEach(function (s) { (zones[s.user_id] = zones[s.user_id] || []).push(s.time_zone); });
+    // Trouble reading the team's work must not hold up anyone's own reminders.
+    try { activity = await db.teamActivity(new Date(now.getTime() - TEAM_HOURS * 3600000).toISOString()); } catch (e) { console.error('team activity', e); }
     for (var i = 0; i < subs.length; i++) {
       var sub = subs[i];
       var local = N.localNow(sub.time_zone, now);
       if (!goalsByUser[sub.user_id]) goalsByUser[sub.user_id] = await db.goalsFor(sub.user_id);
       var out = N.messages(E, goalsByUser[sub.user_id], sub.prefs, sub.last_sent, local);
+      if (N.withDefaults(sub.prefs).team) {
+        var team = N.teamDigest(teamsFor(N, activity, sub, zones), out.lastSent, now.getTime());
+        out.messages = out.messages.concat(team.messages); out.lastSent = team.lastSent;
+      }
       if (JSON.stringify(out.lastSent) === JSON.stringify(sub.last_sent || {})) continue;   // nothing due
       var gone = false;
       for (var j = 0; j < out.messages.length && !gone; j++) {
@@ -725,26 +784,23 @@ import webpush from 'npm:web-push@3.6.7';
     return report;
   }
 
-  // Called by the app right after someone logs on a shared deadline.
-  async function teamPing(E, N, db, send, actorId, deadlineId, amount, day) {
-    if (!(amount > 0) || !deadlineId) return { status: 400, error: 'Missing deadline or amount' };
-    var me = await db.member(deadlineId, actorId);
-    if (!me || (me.role !== 'owner' && me.role !== 'participant')) return { status: 403, error: 'Not taking part in this deadline' };
-    var row = await db.deadline(deadlineId);
-    var others = (await db.members(deadlineId)).map(function (m) { return m.user_id; }).filter(function (id) { return id !== actorId; });
-    if (!row || !others.length) return { status: 200, sent: 0 };
-    var goal = N.goalFromRows(row, null, []);
-    var message = N.teamPing(goal, await db.nameOf(actorId), amount, day ? await db.loggedOn(deadlineId, actorId, day) : 0);
-    var subs = (await db.subscriptionsFor(others)).filter(function (s) { return N.withDefaults(s.prefs).team; });
-    var sent = 0;
-    for (var i = 0; i < subs.length; i++) {
-      var result = await send(subs[i], message);
-      if (result === 'gone') await db.forget(subs[i].endpoint); else if (result === 'sent') sent++;
-    }
-    return { status: 200, sent: sent };
+  // What teammates logged lately on the goals this person is part of, for N.teamDigest.
+  function teamsFor(N, activity, sub, zones) {
+    return activity.map(function (a) {
+      var mine = a.members.some(function (m) { return m.user_id === sub.user_id; });
+      var people = !mine ? [] : a.members.filter(function (m) { return m.user_id !== sub.user_id && (m.role === 'owner' || m.role === 'participant'); }).map(function (m) {
+        // Only work logged on the day itself. Filling in an earlier day on the calendar isn't news.
+        var places = (zones[m.user_id] || []).concat(sub.time_zone);
+        var logs = a.logs.filter(function (l) {
+          return l.user_id === m.user_id && places.some(function (z) { return N.localNow(z, new Date(l.updated_at)).key === l.day; });
+        }).map(function (l) { return { day: l.day, amount: +l.amount, at: Date.parse(l.updated_at) }; });
+        return { id: m.user_id, name: a.names[m.user_id], logs: logs };
+      }).filter(function (p) { return p.logs.length; });
+      return { goal: N.goalFromRows(a.row, null, []), people: people };
+    }).filter(function (t) { return t.people.length; });
   }
 
-  var api = { notifyAll: notifyAll, teamPing: teamPing };
+  var api = { notifyAll: notifyAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineServer = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -765,7 +821,6 @@ import webpush from 'npm:web-push@3.6.7';
   function makeDb(sb, N) {
     return {
       subscriptions: function () { return all(function () { return sb.from('push_subscriptions').select('*').order('endpoint'); }); },
-      subscriptionsFor: function (ids) { return all(function () { return sb.from('push_subscriptions').select('*').in('user_id', ids).order('endpoint'); }); },
       goalsFor: async function (userId) {
         var mine = await all(function () { return sb.from('members').select('deadline_id,role,rest_days').eq('user_id', userId).in('role', ['owner', 'participant']).order('deadline_id'); });
         if (!mine.length) return [];
@@ -777,19 +832,23 @@ import webpush from 'npm:web-push@3.6.7';
           return N.goalFromRows(row, member, logs.filter(function (l) { return l.deadline_id === row.id; }));
         });
       },
-      member: async function (deadlineId, userId) {
-        var r = await sb.from('members').select('role').match({ deadline_id: deadlineId, user_id: userId }).maybeSingle();
-        return r.data;
-      },
-      deadline: async function (id) { return (await sb.from('deadlines').select('*').eq('id', id).maybeSingle()).data; },
-      members: function (id) { return all(function () { return sb.from('members').select('user_id,role').eq('deadline_id', id).order('user_id'); }); },
-      loggedOn: async function (deadlineId, userId, day) {
-        var r = await sb.from('logs').select('amount').match({ deadline_id: deadlineId, user_id: userId, day: day }).maybeSingle();
-        return r.data ? +r.data.amount : 0;
-      },
-      nameOf: async function (userId) {
-        var r = await sb.from('profiles').select('name,email').eq('id', userId).maybeSingle();
-        return r.data ? (r.data.name || String(r.data.email || '').split('@')[0]) : '';
+      teamActivity: async function (since) {
+        var logs = await all(function () { return sb.from('logs').select('deadline_id,user_id,day,amount,updated_at').gte('updated_at', since).order('deadline_id').order('user_id').order('day'); });
+        if (!logs.length) return [];
+        var ids = logs.map(function (l) { return l.deadline_id; }).filter(function (id, i, list) { return list.indexOf(id) === i; });
+        var members = await all(function () { return sb.from('members').select('deadline_id,user_id,role').in('deadline_id', ids).order('deadline_id').order('user_id'); });
+        // Goals with a team only.
+        ids = ids.filter(function (id) { return members.filter(function (m) { return m.deadline_id === id; }).length > 1; });
+        if (!ids.length) return [];
+        var rows = await all(function () { return sb.from('deadlines').select('*').in('id', ids).order('id'); });
+        var who = logs.filter(function (l) { return ids.indexOf(l.deadline_id) >= 0; }).map(function (l) { return l.user_id; }).filter(function (id, i, list) { return list.indexOf(id) === i; });
+        var names = {};
+        (await all(function () { return sb.from('profiles').select('id,name,email').in('id', who).order('id'); }))
+          .forEach(function (p) { names[p.id] = p.name || String(p.email || '').split('@')[0]; });
+        return rows.map(function (row) {
+          var mine = function (x) { return x.deadline_id === row.id; };
+          return { row: row, members: members.filter(mine), logs: logs.filter(mine), names: names };
+        });
       },
       saveLastSent: async function (endpoint, lastSent) { await sb.from('push_subscriptions').update({ last_sent: lastSent }).eq('endpoint', endpoint); },
       forget: async function (endpoint) { await sb.from('push_subscriptions').delete().eq('endpoint', endpoint); }

@@ -6,7 +6,7 @@
 //   evening   'HH:MM' or null   a nudge only if today isn't covered yet
 //   weekly    'HH:MM' or null   a recap of the last 7 days, on `weeklyDay` (0 = Sunday)
 //   checkpoints  true/false     the sub-deadline heads-up
-//   team      true/false        "Alex just logged 450" on shared deadlines
+//   team      true/false        "Alex logged 100 push-ups" on shared deadlines, one alert per workout
 //   badge     true/false        how many goals still need something today, on the app icon
 //   reminders [{ id, date: 'YYYY-MM-DD', time: 'HH:MM', note }]   one-time reminders added on the calendar
 (function (root) {
@@ -139,12 +139,65 @@
     return { messages: messages, lastSent: lastSent, badge: prefs.badge ? badge : 0 };
   }
 
-  // "Alex just logged 450 push-ups." for teammates.
-  function teamPing(goal, actorName, amount, doneToday) {
-    return {
-      kind: 'team', title: goal.name || 'Deadline', tag: 'deadline-team-' + goal.id,
-      body: (actorName || 'A teammate') + ' just logged ' + num(amount) + ' ' + unit(goal) + (doneToday > amount ? ', ' + num(doneToday) + ' today.' : '.')
-    };
+  // ---------- teammates ----------
+  // One alert per workout, not one per set. New work by teammates is held until nobody on the goal has logged for
+  // TEAM_QUIET minutes (or TEAM_LONGEST minutes have gone by), then sent as one message with the total. After that
+  // the goal stays quiet for TEAM_GAP minutes; anything logged meanwhile goes in the next message.
+  //   teams     [{ goal, people: [{ id, name, logs: [{ day, amount, at }] }] }]   recent logs, `at` in milliseconds
+  //   lastSent  this phone's memory. 't:<goal id>' holds { at: last alert, since: waiting since, who: { id: [day, amount told] } }
+  // The schedule runs every 15 minutes give or take a few seconds, so each time has a minute of slack.
+  var MINUTE = 60000, TEAM_QUIET = 14, TEAM_LONGEST = 59, TEAM_GAP = 59, TEAM_STALE = 45;
+  function teamDigest(teams, lastSent, now) {
+    lastSent = Object.assign({}, lastSent || {});
+    var messages = [];
+    teams.forEach(function (t) {
+      var key = 't:' + t.goal.id, old = lastSent[key] || {};
+      var st = Object.assign({ at: 0, since: 0 }, old, { who: Object.assign({}, old.who) });
+      var waiting = [], latest = 0;
+      t.people.forEach(function (p) {
+        var fresh = 0, last = null;
+        p.logs.slice().sort(function (a, b) { return a.day < b.day ? -1 : 1; }).forEach(function (l) {
+          var known = st.who[p.id];
+          if (known && l.day < known[0]) return;
+          // First time this phone hears of this person: work from a while ago is old news.
+          if (!known && now - l.at > TEAM_STALE * MINUTE) { st.who[p.id] = [l.day, l.amount]; return; }
+          if (!known) known = st.who[p.id] = [l.day, 0];
+          var told = known[0] === l.day ? known[1] : 0;
+          if (l.amount < told) { st.who[p.id] = [l.day, l.amount]; return; }   // corrected downwards: say nothing
+          if (l.amount > told) { fresh += l.amount - told; last = l; latest = Math.max(latest, l.at); }
+        });
+        if (last) waiting.push({ id: p.id, name: p.name, amount: fresh, last: last });
+      });
+      if (!waiting.length) st.since = 0;
+      else {
+        st.since = st.since || now;
+        var done = now - latest >= TEAM_QUIET * MINUTE || now - st.since >= TEAM_LONGEST * MINUTE;
+        if (done && now - st.at >= TEAM_GAP * MINUTE) {
+          messages.push(teamMessage(t.goal, waiting));
+          waiting.forEach(function (w) { st.who[w.id] = [w.last.day, w.last.amount]; });
+          st.at = now; st.since = 0;
+        }
+      }
+      if (Object.keys(st.who).length) lastSent[key] = st;
+    });
+    // Forget goals nobody has logged on for a few days.
+    var cutoff = new Date(now - 4 * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+    Object.keys(lastSent).forEach(function (k) {
+      if (k.indexOf('t:') !== 0) return;
+      var who = lastSent[k].who || {};
+      if (!Object.keys(who).some(function (id) { return who[id][0] >= cutoff; })) delete lastSent[k];
+    });
+    return { messages: messages, lastSent: lastSent };
+  }
+  // "Alex logged 60 push-ups, 160 today." With several people: "Alex logged 60 push-ups. Sam logged 40."
+  function teamMessage(goal, waiting) {
+    var list = waiting.slice().sort(function (a, b) { return b.amount - a.amount; }), rest = list.length - 3;
+    var body = list.slice(0, 3).map(function (w, i) {
+      return (w.name || 'A teammate') + ' logged ' + num(w.amount) + (i === 0 && goal.unit ? ' ' + goal.unit : '') +
+        (list.length === 1 && w.last.amount > w.amount ? ', ' + num(w.last.amount) + ' today.' : '.');
+    }).join(' ');
+    if (rest > 0) body += ' ' + rest + ' more ' + (rest === 1 ? 'teammate' : 'teammates') + ' logged too.';
+    return { kind: 'team', goalId: goal.id, title: goal.name || 'Deadline', tag: 'deadline-team-' + goal.id, body: body };
   }
 
   // The same deadline shape the app uses, from database rows.
@@ -163,7 +216,7 @@
   var api = {
     DEFAULTS: DEFAULTS, withDefaults: withDefaults, localNow: localNow, due: due,
     morning: morning, evening: evening, weekly: weekly, checkpointLines: checkpointLines,
-    messages: due_messages, badgeCount: badgeCount, teamPing: teamPing, goalFromRows: goalFromRows
+    messages: due_messages, badgeCount: badgeCount, teamDigest: teamDigest, goalFromRows: goalFromRows
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineNotify = api;

@@ -24,11 +24,13 @@ const pushes = [], patches = [];
 const tables = {
   push_subscriptions: [
     { endpoint: `https://localhost:${PUSH_PORT}/push/sam`, user_id: 'sam', ...keys, time_zone: 'America/Chicago', prefs: dueNow, last_sent: {} },
-    { endpoint: `https://localhost:${PUSH_PORT}/push/alex`, user_id: 'alex', ...keys, time_zone: 'America/Chicago', prefs: {}, last_sent: { morning: '2099-01-01' } }
+    { endpoint: `https://localhost:${PUSH_PORT}/push/alex`, user_id: 'alex', ...keys, time_zone: 'America/Chicago', prefs: { morning: null, evening: null, weekly: null, checkpoints: false }, last_sent: {} }
   ],
   members: [{ deadline_id: 'd1', user_id: 'sam', role: 'owner', rest_days: {} }, { deadline_id: 'd1', user_id: 'alex', role: 'participant', rest_days: {} }],
   deadlines: [{ id: 'd1', name: '100K', unit: 'push-ups', target: 100000, start_date: '2020-01-01', end_date: '2099-12-31', cadences: [{ type: 'weekly' }], week_start: 1, custom: [], off_days: [], catch_up: 'spread' }],
-  logs: [{ deadline_id: 'd1', user_id: 'alex', day: '2020-01-01', amount: 450 }],
+  logs: [{ deadline_id: 'd1', user_id: 'alex', day: '2020-01-01', amount: 450, updated_at: '2020-01-01T12:00:00Z' },
+    // Alex finished a workout 20 minutes ago.
+    { deadline_id: 'd1', user_id: 'alex', day: new Date(Date.now() - 20 * 60000).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }), amount: 100, updated_at: new Date(Date.now() - 20 * 60000).toISOString() }],
   profiles: [{ id: 'alex', name: 'Alex', email: 'alex@example.test' }]
 };
 // Just enough PostgREST: eq. and in. filters on GET, PATCH and DELETE.
@@ -36,6 +38,7 @@ function filtered(table, params) {
   return tables[table].filter((row) => [...params].every(([k, v]) => {
     if (['select', 'order', 'limit', 'offset'].includes(k)) return true;
     if (v.startsWith('eq.')) return String(row[k]) === v.slice(3);
+    if (v.startsWith('gte.')) return String(row[k]) >= v.slice(4);
     if (v.startsWith('in.')) return v.slice(4, -1).split(',').map((x) => x.replace(/"/g, '')).includes(String(row[k]));
     return true;
   }));
@@ -99,7 +102,9 @@ async function waitUp() {
     expect(r.status === 200 && report.phones === 2, 'notify runs: ' + JSON.stringify(report));
     if (report.failed) console.log(fn.log());
     expect(report.failed === 0, 'no push failed');
-    expect(report.sent === 1, 'the phone with a message due gets one push');
+    expect(report.sent === 2 && pushes.every((x) => x.who === 'sam'), 'the teammate gets a morning number and one alert for the workout');
+    const again = await (await fetch(`http://localhost:${FN_PORT}/`, { method: 'POST', headers: { 'x-cron-secret': 'cron-secret' } })).json();
+    expect(again.sent === 0, 'and nothing again on the next run');
     {
       const p = pushes[0];
       expect(p.headers['content-encoding'] === 'aes128gcm' && /^vapid t=/.test(p.headers.authorization) && p.size > 0, 'push is encrypted and signed');
@@ -108,18 +113,14 @@ async function waitUp() {
   } finally { try { process.kill(-fn.child.pid); } catch (e) { /* already gone */ } await new Promise((r) => setTimeout(r, 1500)); }
   
 
-  // Team ping
+  // Team ping: retired, but older app versions still call it.
   pushes.length = 0;
   fn = runFunction('team-ping');
   try {
     await waitUp();
-    const anon = await fetch(`http://localhost:${FN_PORT}/`, { method: 'POST', body: '{}' });
-    expect(anon.status === 401, 'team ping needs a sign-in');
     const r = await fetch(`http://localhost:${FN_PORT}/`, { method: 'POST', headers: { Authorization: 'Bearer alex-token', 'Content-Type': 'application/json' },
       body: JSON.stringify({ deadline_id: 'd1', amount: 450, day: '2020-01-01' }) });
-    const out = await r.json();
-    expect(r.status === 200 && out.sent === 1, 'team ping sent: ' + JSON.stringify(out));
-    expect(pushes.length === 1 && pushes[0].who === 'sam', 'only the teammate gets it');
+    expect(r.status === 200 && (await r.json()).sent === 0 && pushes.length === 0, 'the old per-set alert answers but sends nothing');
   } finally { try { process.kill(-fn.child.pid); } catch (e) { /* already gone */ } await new Promise((r) => setTimeout(r, 1500)); }
   server.close(); pushServer.close();
   console.log('ALL FUNCTION CHECKS PASSED');

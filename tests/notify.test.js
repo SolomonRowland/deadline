@@ -1,4 +1,4 @@
-// Notification messages and the two server jobs, with a fake database.
+// Notification messages and the server's job, with a fake database.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -90,23 +90,13 @@ test('one-time reminders go out once, on their date', () => {
   assert.ok(!('r:r1' in later.lastSent), 'old reminder keys are cleaned up');
 });
 
-test('team ping text', () => {
-  assert.strictEqual(N.teamPing(goal(), 'Alex', 450, 450).body, 'Alex just logged 450 push-ups.');
-  assert.strictEqual(N.teamPing(goal(), 'Alex', 50, 500).body, 'Alex just logged 50 push-ups, 500 today.');
-});
-
 // ---------- server jobs ----------
 function fakeDb(state) {
   return {
     saved: {}, forgotten: [],
     subscriptions: async () => state.subs,
-    subscriptionsFor: async (ids) => state.subs.filter((s) => ids.includes(s.user_id)),
     goalsFor: async (uid) => state.goals[uid] || [],
-    member: async (d, u) => state.members.find((m) => m.deadline_id === d && m.user_id === u) || null,
-    deadline: async (id) => state.rows[id],
-    members: async (d) => state.members.filter((m) => m.deadline_id === d),
-    loggedOn: async () => 500,
-    nameOf: async (u) => ({ alex: 'Alex', sam: 'Sam' })[u],
+    teamActivity: async (since) => (state.activity ? state.activity(since) : []),
     saveLastSent: async function (e, l) { this.saved[e] = l; },
     forget: async function (e) { this.forgotten.push(e); }
   };
@@ -161,19 +151,96 @@ test('every phone gets its messages at its own local time, in any time zone, thr
   }
 });
 
-test('team ping goes to teammates who want it, never the person logging', async () => {
-  const state = {
-    rows: { d1: { id: 'd1', name: '100K', unit: 'push-ups', target: 100000, start_date: '2027-01-01', end_date: '2027-12-31' } },
-    members: [{ deadline_id: 'd1', user_id: 'sam', role: 'owner' }, { deadline_id: 'd1', user_id: 'alex', role: 'participant' },
-      { deadline_id: 'd1', user_id: 'jo', role: 'viewer' }],
-    subs: [{ endpoint: 's', user_id: 'sam', prefs: {} }, { endpoint: 'a', user_id: 'alex', prefs: {} }, { endpoint: 'j', user_id: 'jo', prefs: { team: false } }]
-  };
-  const sent = [];
-  const out = await Server.teamPing(E, N, fakeDb(state), async (s, m) => { sent.push([s.endpoint, m.body]); return 'sent'; }, 'alex', 'd1', 450, '2027-01-04');
-  assert.deepStrictEqual(out, { status: 200, sent: 1 });
-  assert.deepStrictEqual(sent, [['s', 'Alex just logged 450 push-ups, 500 today.']]);
-  assert.strictEqual((await Server.teamPing(E, N, fakeDb(state), async () => 'sent', 'jo', 'd1', 10)).status, 403, 'watchers cannot ping');
-  assert.strictEqual((await Server.teamPing(E, N, fakeDb(state), async () => 'sent', 'zed', 'd1', 10)).status, 403, 'strangers cannot ping');
+// Plays a stretch of time minute by minute with the real 15-minute schedule. `sets`: [minute, person, amount, goal].
+async function playTeam(sets, opts = {}) {
+  const start = Date.parse(opts.start || '2027-01-04T15:00:00Z'), quiet = { morning: null, evening: null, weekly: null, checkpoints: false };
+  const row = (id, name) => ({ id, name, unit: 'push-ups', target: 100000, start_date: '2027-01-01', end_date: '2027-12-31' });
+  const people = opts.people || ['sam', 'alex', 'jo'];
+  const members = people.map((u) => ({ user_id: u, role: u === 'viv' ? 'viewer' : 'participant' }));
+  const logs = {}, names = Object.fromEntries(people.map((u) => [u, u[0].toUpperCase() + u.slice(1)]));
+  const subs = people.map((u) => ({ endpoint: u, user_id: u, time_zone: TZ, prefs: Object.assign({}, quiet, (opts.prefs || {})[u]), last_sent: {} }));
+  const got = [];
+  let now;
+  const db = fakeDb({ subs, goals: {}, activity: (since) => ['d1', 'd2'].map((id) => ({ row: row(id, id), members, names,
+    logs: Object.values(logs).filter((l) => l.goal === id && l.updated_at >= since) })).filter((a) => a.logs.length) });
+  db.saveLastSent = async (e, l) => { subs.find((s) => s.endpoint === e).last_sent = JSON.parse(JSON.stringify(l)); };
+  const send = async (sub, m) => { got.push({ to: sub.endpoint, body: m.body, goal: m.goalId, min: (now - start) / 60000 }); return 'sent'; };
+  for (let m = 0; m <= (opts.minutes || 240); m++) {
+    now = new Date(start + m * 60000 + (m % 3) * 900);   // the schedule is never exactly on the minute
+    for (const [at, who, amount, g] of sets) if (at === m) {
+      const day = N.localNow(TZ, now).key, k = [g || 'd1', who, day].join();
+      const total = (logs[k] ? logs[k].amount : 0) + amount;
+      logs[k] = { goal: g || 'd1', user_id: who, day, amount: total, updated_at: now.toISOString() };
+    }
+    if (m % 15 === (opts.offset || 0)) await Server.notifyAll(E, N, db, send, now);
+  }
+  return got;
+}
+const bodies = (got, who) => got.filter((x) => x.to === who).map((x) => x.body);
+
+test('three sets of 20 are one alert for 60, soon after the workout', async () => {
+  for (let offset = 0; offset < 15; offset++) {
+    const got = await playTeam([[20, 'alex', 20], [24, 'alex', 20], [28, 'alex', 20]], { offset });
+    assert.deepStrictEqual(bodies(got, 'sam'), ['Alex logged 60 push-ups.']);
+    assert.deepStrictEqual(bodies(got, 'alex'), [], 'never the person logging');
+    assert.ok(got[0].min >= 42 && got[0].min <= 58, 'arrives 15 to 30 minutes after the last set, got ' + got[0].min);
+  }
+});
+
+test('a 30-minute workout of 100 is one alert, and a later one says the day\'s total', async () => {
+  const got = await playTeam([[5, 'alex', 25], [12, 'alex', 25], [22, 'alex', 25], [35, 'alex', 25], [180, 'alex', 60]]);
+  assert.deepStrictEqual(bodies(got, 'sam'), ['Alex logged 100 push-ups.', 'Alex logged 60 push-ups, 160 today.']);
+});
+
+test('someone logging all day long is at most one alert an hour, and every push-up is counted', async () => {
+  const sets = []; for (let m = 3; m < 420; m += 10) sets.push([m, 'alex', 10]);
+  const got = (await playTeam(sets, { minutes: 600 })).filter((x) => x.to === 'sam');
+  assert.ok(got.length <= 8, got.length + ' alerts in 7 hours');
+  got.slice(1).forEach((x, i) => assert.ok(x.min - got[i].min >= 59, 'an hour apart'));
+  assert.strictEqual(got.reduce((n, x) => n + +/logged (\d+)/.exec(x.body)[1], 0), sets.length * 10);
+});
+
+test('teammates working out together share one alert; other goals are separate', async () => {
+  const got = await playTeam([[10, 'alex', 40], [12, 'jo', 60], [14, 'alex', 40], [14, 'jo', 15, 'd2']]);
+  assert.deepStrictEqual(got.filter((x) => x.to === 'sam').map((x) => [x.goal, x.body]),
+    [['d1', 'Alex logged 80 push-ups. Jo logged 60.'], ['d2', 'Jo logged 15 push-ups.']]);
+  assert.strictEqual(bodies(got, 'alex')[0], 'Jo logged 60 push-ups.');
+  const big = await playTeam(['a', 'b', 'c', 'd', 'e'].map((u, i) => [10, u, 50 - i]), { people: ['sam', 'a', 'b', 'c', 'd', 'e'] });
+  assert.deepStrictEqual(bodies(big, 'sam'), ['A logged 50 push-ups. B logged 49. C logged 48. 2 more teammates logged too.']);
+});
+
+test('team alerts: turned off, undone sets, old news and midnight', async () => {
+  assert.deepStrictEqual(bodies(await playTeam([[10, 'alex', 40]], { prefs: { sam: { team: false } } }), 'sam'), [], 'off means off');
+  assert.deepStrictEqual(bodies(await playTeam([[10, 'alex', 40], [12, 'alex', -40]]), 'sam'), [], 'an undone set is never announced');
+  assert.deepStrictEqual(bodies(await playTeam([[10, 'alex', 40], [90, 'alex', -10], [150, 'alex', 20]]), 'sam'), ['Alex logged 40 push-ups.', 'Alex logged 20 push-ups, 50 today.']);
+  // 11:50 PM to 12:10 AM in Chicago.
+  assert.deepStrictEqual(bodies(await playTeam([[50, 'alex', 30], [58, 'alex', 30], [66, 'alex', 30]], { start: '2027-01-05T05:00:00Z' }), 'sam'), ['Alex logged 90 push-ups.']);
+  const team = (at) => [{ goal: goal(), people: [{ id: 'alex', name: 'Alex', logs: [{ day: '2027-01-04', amount: 500, at }] }] }], now = Date.parse('2027-01-04T20:00:00Z');
+  const fresh = N.teamDigest(team(now - 3 * 3600000), {}, now);
+  assert.deepStrictEqual(fresh.messages, [], 'work from hours ago is not announced to a phone that just joined');
+  assert.deepStrictEqual(N.teamDigest(team(now), {}, now + 9 * 86400000).lastSent['t:g1'], undefined, 'old goals are forgotten');
+});
+
+test('random days: nothing lost, nothing counted twice, never two alerts within an hour', async () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let run = 0; run < 60; run++) {
+    const sets = [], sum = { alex: 0, jo: 0 };
+    for (let n = 0; n < 5 + rnd() * 40; n++) { const who = rnd() < 0.5 ? 'alex' : 'jo', amt = 5 + Math.floor(rnd() * 40); sets.push([Math.floor(rnd() * 400), who, amt]); sum[who] += amt; }
+    const got = (await playTeam(sets, { minutes: 560, offset: Math.floor(rnd() * 15) })).filter((x) => x.to === 'sam');
+    for (const who of ['Alex', 'Jo']) {
+      const told = got.reduce((t, x) => { const m = new RegExp(who + ' logged ([\\d,]+)').exec(x.body); return t + (m ? +m[1].replace(/,/g, '') : 0); }, 0);
+      assert.strictEqual(told, sum[who.toLowerCase()], 'run ' + run + ' ' + who);
+    }
+    got.slice(1).forEach((x, i) => assert.ok(x.min - got[i].min >= 59, 'run ' + run));
+  }
+});
+
+test('trouble reading the team never holds up your own reminders', async () => {
+  const db = fakeDb({ subs: [{ endpoint: 'p1', user_id: 'sam', time_zone: TZ, prefs: {}, last_sent: {} }], goals: { sam: [goal()] } }), sent = [];
+  db.teamActivity = async () => { throw new Error('no'); };
+  const quiet = console.error; console.error = () => {};
+  try { await Server.notifyAll(E, N, db, async (s, m) => { sent.push(m.kind); return 'sent'; }, new Date('2027-01-04T13:05:00Z')); } finally { console.error = quiet; }
+  assert.deepStrictEqual(sent, ['morning']);
 });
 
 test('the built server functions are up to date', () => {

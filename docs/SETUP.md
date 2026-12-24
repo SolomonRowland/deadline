@@ -118,3 +118,8 @@ Bump `APP_VERSION` in `js/settings.js`, the `version` in `version.json` (a test 
 and add an entry at the top of `WHATS_NEW` in `js/settings.js`. Open phones compare `version.json` with their own
 version and show a red dot on the gear when the server is newer. Help Center pictures are regenerated with
 `node tools/help_shots.js && python3 tools/help_shots.py`.
+
+## Upgrading to 2.41 (one team alert per workout)
+
+Open **Edge Functions**, replace the code of `notify` and then `team-ping` with the files in `supabase/functions/`, and deploy both.
+Team alerts now come from `notify`, grouped per workout. `team-ping` no longer sends anything.

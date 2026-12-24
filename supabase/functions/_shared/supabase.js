@@ -13,7 +13,6 @@
   function makeDb(sb, N) {
     return {
       subscriptions: function () { return all(function () { return sb.from('push_subscriptions').select('*').order('endpoint'); }); },
-      subscriptionsFor: function (ids) { return all(function () { return sb.from('push_subscriptions').select('*').in('user_id', ids).order('endpoint'); }); },
       goalsFor: async function (userId) {
         var mine = await all(function () { return sb.from('members').select('deadline_id,role,rest_days').eq('user_id', userId).in('role', ['owner', 'participant']).order('deadline_id'); });
         if (!mine.length) return [];
@@ -25,19 +24,23 @@
           return N.goalFromRows(row, member, logs.filter(function (l) { return l.deadline_id === row.id; }));
         });
       },
-      member: async function (deadlineId, userId) {
-        var r = await sb.from('members').select('role').match({ deadline_id: deadlineId, user_id: userId }).maybeSingle();
-        return r.data;
-      },
-      deadline: async function (id) { return (await sb.from('deadlines').select('*').eq('id', id).maybeSingle()).data; },
-      members: function (id) { return all(function () { return sb.from('members').select('user_id,role').eq('deadline_id', id).order('user_id'); }); },
-      loggedOn: async function (deadlineId, userId, day) {
-        var r = await sb.from('logs').select('amount').match({ deadline_id: deadlineId, user_id: userId, day: day }).maybeSingle();
-        return r.data ? +r.data.amount : 0;
-      },
-      nameOf: async function (userId) {
-        var r = await sb.from('profiles').select('name,email').eq('id', userId).maybeSingle();
-        return r.data ? (r.data.name || String(r.data.email || '').split('@')[0]) : '';
+      teamActivity: async function (since) {
+        var logs = await all(function () { return sb.from('logs').select('deadline_id,user_id,day,amount,updated_at').gte('updated_at', since).order('deadline_id').order('user_id').order('day'); });
+        if (!logs.length) return [];
+        var ids = logs.map(function (l) { return l.deadline_id; }).filter(function (id, i, list) { return list.indexOf(id) === i; });
+        var members = await all(function () { return sb.from('members').select('deadline_id,user_id,role').in('deadline_id', ids).order('deadline_id').order('user_id'); });
+        // Goals with a team only.
+        ids = ids.filter(function (id) { return members.filter(function (m) { return m.deadline_id === id; }).length > 1; });
+        if (!ids.length) return [];
+        var rows = await all(function () { return sb.from('deadlines').select('*').in('id', ids).order('id'); });
+        var who = logs.filter(function (l) { return ids.indexOf(l.deadline_id) >= 0; }).map(function (l) { return l.user_id; }).filter(function (id, i, list) { return list.indexOf(id) === i; });
+        var names = {};
+        (await all(function () { return sb.from('profiles').select('id,name,email').in('id', who).order('id'); }))
+          .forEach(function (p) { names[p.id] = p.name || String(p.email || '').split('@')[0]; });
+        return rows.map(function (row) {
+          var mine = function (x) { return x.deadline_id === row.id; };
+          return { row: row, members: members.filter(mine), logs: logs.filter(mine), names: names };
+        });
       },
       saveLastSent: async function (endpoint, lastSent) { await sb.from('push_subscriptions').update({ last_sent: lastSent }).eq('endpoint', endpoint); },
       forget: async function (endpoint) { await sb.from('push_subscriptions').delete().eq('endpoint', endpoint); }
