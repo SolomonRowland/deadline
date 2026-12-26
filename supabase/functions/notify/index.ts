@@ -544,7 +544,24 @@ import webpush from 'npm:web-push@3.6.7';
 
   // ---------- formatting ----------
   function num(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function unit(goal) { return goal.unit || 'done'; }
+  // The unit as it reads after a number: "Push-Ups", or "Push-Up" after a 1.
+  function unit(goal, n) { return !goal.unit ? 'done' : n != null && num(n) === '1' ? singular(goal.unit) : goal.unit; }
+  // One of something, from what the person typed: Push-Ups -> Push-Up, Miles Run -> Mile Run, Stories -> Story.
+  // The last word that looks plural is the one that changes. Words like "press" and "class" stay as they are.
+  function singular(words) {
+    var parts = String(words).split(/([\s-]+)/);
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var w = parts[i], next = w;
+      if (/(ss|us|is)$/i.test(w) || !/[a-z]{2}s$/i.test(w)) continue;
+      if (/^(movies|calories|cookies|selfies|ties|pies|lies)$/i.test(w)) next = w.slice(0, -1);
+      else if (/ies$/i.test(w)) next = w.slice(0, -3) + (w.slice(-1) === 'S' ? 'Y' : 'y');
+      else if (/(sses|shes|ches|xes|zzes)$/i.test(w)) next = w.slice(0, -2);
+      else next = w.slice(0, -1);
+      parts[i] = next;
+      return parts.join('');
+    }
+    return String(words);
+  }
   function minutesOf(hhmm) { var p = String(hhmm).split(':'); return +p[0] * 60 + +p[1]; }
 
   // The date, time and weekday right now in a time zone, e.g. 'America/Chicago'.
@@ -582,10 +599,10 @@ import webpush from 'npm:web-push@3.6.7';
     if (s.kind === 'count' && s.status === 'active' && s.nextDue && s.nextDueDay - s.today <= 3) {
       var left = s.nextDueDay - s.today;
       return { kind: 'morning', title: goal.name || 'Deadline', body: (left < 0 ? 'Your next one was due ' + (left === -1 ? 'yesterday' : -left + ' days ago')
-        : left === 0 ? 'Your next one is due today' : 'Your next one is due in ' + (left === 1 ? '1 day' : left + ' days')) + '. ' + num(s.done) + ' of ' + num(s.target) + ' ' + unit(goal) + ' done.' };
+        : left === 0 ? 'Your next one is due today' : 'Your next one is due in ' + (left === 1 ? '1 day' : left + ' days')) + '. ' + num(s.done) + ' of ' + num(s.target) + ' ' + unit(goal, s.target) + ' done.' };
     }
     if (s.status !== 'active' || s.isRest || !(s.todayTarget > 0)) return null;
-    var body = 'Today: ' + num(s.todayTarget) + ' ' + unit(goal) + '. Day ' + s.dayNum + ' of ' + s.totalDays + ', ' + num(s.done) + ' done.';
+    var body = 'Today: ' + num(s.todayTarget) + ' ' + unit(goal, s.todayTarget) + '. Day ' + s.dayNum + ' of ' + s.totalDays + ', ' + num(s.done) + ' done.';
     if (withCheckpoints) body += checkpointLines(E, s).map(function (l) { return ' ' + l; }).join('');
     return { kind: 'morning', title: goal.name || 'Deadline', body: body };
   }
@@ -610,7 +627,7 @@ import webpush from 'npm:web-push@3.6.7';
     for (var d = from; d <= to; d++) best = Math.max(best, +(goal.logs || {})[E.dayToKey(d)] || 0);
     var next = 0;
     for (d = s.today + 1; d <= Math.min(s.today + 7, p.end); d++) next += s.targets[d] || 0;
-    var body = 'This week: ' + num(done) + ' of ' + num(planned) + ' ' + unit(goal) + '.';
+    var body = 'This week: ' + num(done) + ' of ' + num(planned) + ' ' + unit(goal, planned) + '.';
     if (s.stats.streak > 1) body += ' Streak: ' + s.stats.streak + ' days.';
     if (best > 0) body += ' Best day: ' + num(best) + '.';
     body += s.today < p.end ? ' Next week: ' + num(next) + '.' : ' The deadline has passed: ' + num(s.done) + ' of ' + num(s.target) + ' in all.';
@@ -650,7 +667,7 @@ import webpush from 'npm:web-push@3.6.7';
       lastSent[key] = local.key;
       var live = summaries.filter(function (x) { return x.s.status === 'active' && !x.s.isRest && x.s.todayLeft > 0; })[0];
       messages.push({ kind: 'reminder', goalId: r.id, title: r.note ? 'Reminder' : (live ? live.goal.name || 'Deadline' : 'Deadline'),
-        body: (r.note ? (/[.!?]$/.test(r.note) ? r.note : r.note + '.') : 'Your reminder from Deadline.') + (live ? ' ' + num(live.s.todayLeft) + ' ' + unit(live.goal) + ' left today.' : '') });
+        body: (r.note ? (/[.!?]$/.test(r.note) ? r.note : r.note + '.') : 'Your reminder from Deadline.') + (live ? ' ' + num(live.s.todayLeft) + ' ' + unit(live.goal, live.s.todayLeft) + ' left today.' : '') });
     });
     // Forget reminders that have passed.
     Object.keys(lastSent).forEach(function (k) { if (k.indexOf('r:') === 0 && lastSent[k] < local.key) delete lastSent[k]; });
@@ -662,17 +679,19 @@ import webpush from 'npm:web-push@3.6.7';
   // One alert per workout, not one per set. New work by teammates is held until nobody on the goal has logged for
   // TEAM_QUIET minutes (or TEAM_LONGEST minutes have gone by), then sent as one message with the total. After that
   // the goal stays quiet for TEAM_GAP minutes; anything logged meanwhile goes in the next message.
+  // A small top-up (under a tenth of what was already announced for that person's day) isn't worth its own alert:
+  // going from 45 to 46 waits and is counted in the next one.
   //   teams     [{ goal, people: [{ id, name, logs: [{ day, amount, at }] }] }]   recent logs, `at` in milliseconds
   //   lastSent  this phone's memory. 't:<goal id>' holds { at: last alert, since: waiting since, who: { id: [day, amount told] } }
   // The schedule runs every 15 minutes give or take a few seconds, so each time has a minute of slack.
-  var MINUTE = 60000, TEAM_QUIET = 14, TEAM_LONGEST = 59, TEAM_GAP = 59, TEAM_STALE = 45;
+  var MINUTE = 60000, TEAM_QUIET = 14, TEAM_LONGEST = 59, TEAM_GAP = 59, TEAM_STALE = 45, TEAM_SMALL = 0.1;
   function teamDigest(teams, lastSent, now) {
     lastSent = Object.assign({}, lastSent || {});
     var messages = [];
     teams.forEach(function (t) {
       var key = 't:' + t.goal.id, old = lastSent[key] || {};
       var st = Object.assign({ at: 0, since: 0 }, old, { who: Object.assign({}, old.who) });
-      var waiting = [], latest = 0;
+      var waiting = [], latest = 0, worth = false;
       t.people.forEach(function (p) {
         var fresh = 0, last = null;
         p.logs.slice().sort(function (a, b) { return a.day < b.day ? -1 : 1; }).forEach(function (l) {
@@ -683,11 +702,11 @@ import webpush from 'npm:web-push@3.6.7';
           if (!known) known = st.who[p.id] = [l.day, 0];
           var told = known[0] === l.day ? known[1] : 0;
           if (l.amount < told) { st.who[p.id] = [l.day, l.amount]; return; }   // corrected downwards: say nothing
-          if (l.amount > told) { fresh += l.amount - told; last = l; latest = Math.max(latest, l.at); }
+          if (l.amount > told) { if (l.amount - told >= told * TEAM_SMALL) worth = true; fresh += l.amount - told; last = l; latest = Math.max(latest, l.at); }
         });
         if (last) waiting.push({ id: p.id, name: p.name, amount: fresh, last: last });
       });
-      if (!waiting.length) st.since = 0;
+      if (!worth) st.since = 0;
       else {
         st.since = st.since || now;
         var done = now - latest >= TEAM_QUIET * MINUTE || now - st.since >= TEAM_LONGEST * MINUTE;
@@ -712,7 +731,7 @@ import webpush from 'npm:web-push@3.6.7';
   function teamMessage(goal, waiting) {
     var list = waiting.slice().sort(function (a, b) { return b.amount - a.amount; }), rest = list.length - 3;
     var body = list.slice(0, 3).map(function (w, i) {
-      return (w.name || 'A teammate') + ' logged ' + num(w.amount) + (i === 0 && goal.unit ? ' ' + goal.unit : '') +
+      return (w.name || 'A teammate') + ' logged ' + num(w.amount) + (i === 0 && goal.unit ? ' ' + unit(goal, w.amount) : '') +
         (list.length === 1 && w.last.amount > w.amount ? ', ' + num(w.last.amount) + ' today.' : '.');
     }).join(' ');
     if (rest > 0) body += ' ' + rest + ' more ' + (rest === 1 ? 'teammate' : 'teammates') + ' logged too.';
@@ -735,7 +754,7 @@ import webpush from 'npm:web-push@3.6.7';
   var api = {
     DEFAULTS: DEFAULTS, withDefaults: withDefaults, localNow: localNow, due: due,
     morning: morning, evening: evening, weekly: weekly, checkpointLines: checkpointLines,
-    messages: due_messages, badgeCount: badgeCount, teamDigest: teamDigest, goalFromRows: goalFromRows
+    messages: due_messages, badgeCount: badgeCount, teamDigest: teamDigest, singular: singular, goalFromRows: goalFromRows
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineNotify = api;

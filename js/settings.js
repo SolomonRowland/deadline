@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.41';
+  var APP_VERSION = '2.42';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.42', items: ['One of something now reads right: 1 Push-Up, not 1 Push-Ups.', 'A tiny top-up, like going from 45 to 46, no longer sends your team its own alert. It\'s counted in the next one.'] },
     { v: '2.41', items: ['Team alerts are grouped: three sets of 20 arrive as one alert for 60, about 15 to 30 minutes after the last set, and at most once an hour for each goal.'] },
     { v: '2.40', items: ['Screen Size in Settings: pinch or tap to make everything bigger or smaller on your phone, then lock it.',
       'Add to Home Screen in Settings opens your phone\'s share page and shows the steps.'] },

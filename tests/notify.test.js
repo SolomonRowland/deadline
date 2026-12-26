@@ -221,6 +221,26 @@ test('team alerts: turned off, undone sets, old news and midnight', async () => 
   assert.deepStrictEqual(N.teamDigest(team(now), {}, now + 9 * 86400000).lastSent['t:g1'], undefined, 'old goals are forgotten');
 });
 
+test('one of something is singular, whatever the unit', () => {
+  const pairs = { 'Push-Ups': 'Push-Up', 'push-ups': 'push-up', miles: 'mile', 'Miles Run': 'Mile Run', 'Pages Read': 'Page Read', stories: 'story', calories: 'calorie', boxes: 'box',
+    crunches: 'crunch', lunges: 'lunge', exercises: 'exercise', classes: 'class', 'bench press': 'bench press', cross: 'cross', Summits: 'Summit', reps: 'rep', lbs: 'lb', '5Ks': '5Ks', yoga: 'yoga', 'cold plunges': 'cold plunge', HOURS: 'HOUR' };
+  for (const many in pairs) assert.strictEqual(N.singular(many), pairs[many], many);
+});
+
+test('one push-up is "1 push-up", in team alerts and the morning number', async () => {
+  assert.deepStrictEqual(bodies(await playTeam([[10, 'alex', 1]]), 'sam'), ['Alex logged 1 push-up.']);
+  const last = goal({ target: 1, start: '2027-01-04', end: '2027-01-04', cadences: [] });
+  assert.match(N.messages(E, [last], {}, {}, at('2027-01-04T13:05:00Z')).messages[0].body, /^Today: 1 push-up\. /);
+});
+
+test('45 then 1 more never makes an alert about 1', async () => {
+  // Close together: one alert for 46.
+  assert.deepStrictEqual(bodies(await playTeam([[10, 'alex', 45], [13, 'alex', 1]]), 'sam'), ['Alex logged 46 push-ups.']);
+  // An hour later: the 1 waits, and is counted with the next real set.
+  assert.deepStrictEqual(bodies(await playTeam([[10, 'alex', 45], [100, 'alex', 1]]), 'sam'), ['Alex logged 45 push-ups.']);
+  assert.deepStrictEqual(bodies(await playTeam([[10, 'alex', 45], [100, 'alex', 1], [160, 'alex', 20]]), 'sam'), ['Alex logged 45 push-ups.', 'Alex logged 21 push-ups, 66 today.']);
+});
+
 test('random days: nothing lost, nothing counted twice, never two alerts within an hour', async () => {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let run = 0; run < 60; run++) {
@@ -229,7 +249,9 @@ test('random days: nothing lost, nothing counted twice, never two alerts within 
     const got = (await playTeam(sets, { minutes: 560, offset: Math.floor(rnd() * 15) })).filter((x) => x.to === 'sam');
     for (const who of ['Alex', 'Jo']) {
       const told = got.reduce((t, x) => { const m = new RegExp(who + ' logged ([\\d,]+)').exec(x.body); return t + (m ? +m[1].replace(/,/g, '') : 0); }, 0);
-      assert.strictEqual(told, sum[who.toLowerCase()], 'run ' + run + ' ' + who);
+      const all = sum[who.toLowerCase()];
+      // At most a small top-up at the very end is still waiting for the next set.
+      assert.ok(told <= all && all - told <= told * 0.1, 'run ' + run + ' ' + who + ': told ' + told + ' of ' + all);
     }
     got.slice(1).forEach((x, i) => assert.ok(x.min - got[i].min >= 59, 'run ' + run));
   }

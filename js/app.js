@@ -128,7 +128,7 @@
     if (crossed) {
       return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Goal Complete' : crossed + '% done',
         done: crossed === 100, canExtend: crossed === 100 && S.canEdit(goal) && after.kind !== 'event',
-        text: F.num(after.done) + ' of ' + F.num(after.target) + ' ' + F.unit(goal) + (crossed === 100 ? '. You did it.' : '. ' + F.num(after.remaining) + ' to go.') });
+        text: F.num(after.done) + ' of ' + F.num(after.target) + ' ' + F.unit(goal, after.target) + (crossed === 100 ? '. You did it.' : '. ' + F.num(after.remaining) + ' to go.') });
     }
     after.periods.forEach(function (p, i) {
       var was = before.periods[i];
@@ -193,7 +193,7 @@
     changed();
     celebrate(goal, was);
     D.cloud.teamPing(goal, amount, key);
-    toast('Added ' + F.num(amount) + ' ' + F.unit(goal), function () {
+    toast('Added ' + F.num(amount) + ' ' + F.unit(goal, amount), function () {
       var g = S.goalById(id);   // look it up again: a sync may have replaced the object
       if (g) { setLog(g, key, Math.max(0, (+g.logs[key] || 0) - amount), moreBefore); changed(); }
     });

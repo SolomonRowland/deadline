@@ -178,7 +178,8 @@
     var p = E.parts(E.keyToDay(key));
     return DOW[p.dow] + ' ' + MON[p.m] + ' ' + p.d;
   }
-  function unit(g) { return g.unit || 'done'; }
+  // The unit after a number: pass the number and 1 reads "1 Push-Up".
+  function unit(g, n) { return !g.unit ? 'done' : n != null && num(n) === '1' ? window.DeadlineNotify.singular(g.unit) : g.unit; }
 
   D.store = {
     state: state, ui: ui, save: save, current: current, goalById: goalById, replaceGoals: replaceGoals,

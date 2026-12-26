@@ -136,9 +136,10 @@
     text(doc, num(Math.floor(r.ring + 1e-6), 0) + '%', cx, cy + ri * 0.17, { font: 'bold', size: ri * 0.56, color: WHITE, align: 'center' });
     text(doc, r.kind === 'event' && r.reached ? 'done' : 'of the goal', cx, cy + ri * 0.17 + ri * 0.36, { size: Math.max(5, ri * 0.22), color: SOFT, align: 'center' });
   }
+  function unitOf(r, n) { return num(n) === '1' ? window.DeadlineNotify.singular(r.unit) : r.unit; }
   function daysLine(r) {
     var c = r.counts;
-    return r.kind === 'count' ? num(r.done) + ' of ' + num(r.target) + ' ' + r.unit
+    return r.kind === 'count' ? num(r.done) + ' of ' + num(r.target) + ' ' + unitOf(r, r.target)
       : num(c.hit) + ' hit  ·  ' + num(c.partial) + ' partial  ·  ' + num(c.missed) + ' missed';
   }
   function tile(doc, x, y, w, h, t, s) {
@@ -201,7 +202,7 @@
   function doneLine(r) {
     var line = r.kind === 'event' ? (r.reached ? 'The big day: ' : 'Planned for ') + date(r.endKey) + '  ·  ' + plural(r.weeks.length, 'week') + ' of training'
       : r.reached ? 'Completed ' + date(r.finishedKey) + '  ·  ' + plural(r.daysTaken, 'day') + ' from start to finish'
-      : 'Deadline Passed ' + date(r.endKey) + '  ·  ' + num(r.short) + ' ' + r.unit + ' short';
+      : 'Deadline Passed ' + date(r.endKey) + '  ·  ' + num(r.short) + ' ' + unitOf(r, r.short) + ' short';
     r.extras.forEach(function (x) { if (x.days) line += '  ·  ' + num(x.value, x.agg === 'average' ? 1 : undefined) + ' ' + x.name + (x.agg === 'average' ? ' average' : x.agg === 'best' ? ' best' : ''); });
     return line;
   }
@@ -217,7 +218,7 @@
     label(doc, 'Goal', pcx, py + 204, { align: 'center', size: 7.5, space: 2 });
     text(doc, r.name, pcx, py + 236, { font: 'bold', size: 23, color: WHITE, align: 'center', max: pw - 36, min: 11 });
     text(doc, num(r.done), pcx, py + 318, { font: 'bold', size: 58, color: RED, align: 'center', max: pw - 36, min: 20 });
-    text(doc, r.unit + (r.kind === 'event' ? ' trained' : ' completed'), pcx, py + 342, { font: 'semi', size: 12, color: WHITE, align: 'center', max: pw - 36 });
+    text(doc, unitOf(r, r.done) + (r.kind === 'event' ? ' trained' : ' completed'), pcx, py + 342, { font: 'semi', size: 12, color: WHITE, align: 'center', max: pw - 36 });
     text(doc, (r.over > 0 ? num(r.percent, 0) + '% of the ' : 'of the ') + num(r.target) + (r.kind === 'event' ? ' planned' : ' goal'), pcx, py + 359, { size: 8.5, color: SOFT, align: 'center' });
     doc.setDrawColor(CARD_LINE); doc.setLineWidth(0.8); doc.line(px + 24, py + ph - 74, px + pw - 24, py + ph - 74);
     label(doc, 'Started', px + 24, py + ph - 48, { size: 6.5 });
@@ -258,9 +259,9 @@
     label(doc, 'Goal Record', M + CW, 58, { align: 'right', size: 8, space: 2.2 });
     rule(doc, M, 80, M + CW, INK, 1.2);
     text(doc, r.name, M, 114, { font: 'bold', size: 24, max: CW, min: 13 });
-    text(doc, num(r.target) + ' ' + r.unit + '  ·  ' + date(r.startKey) + ' to ' + date(r.endKey) + (o.owner ? '  ·  ' + o.owner : ''), M, 132, { size: 10, color: MUTE, max: CW });
+    text(doc, num(r.target) + ' ' + unitOf(r, r.target) + '  ·  ' + date(r.startKey) + ' to ' + date(r.endKey) + (o.owner ? '  ·  ' + o.owner : ''), M, 132, { size: 10, color: MUTE, max: CW });
     card(doc, M, 146, CW, 66);
-    var c = r.counts, four = tilesOf(r), stats = [[r.kind === 'event' ? 'Trained' : 'Completed', num(r.done), r.unit], ['Result', r.reached ? (r.kind === 'event' ? 'Done' : 'Reached') : num(r.percent, 0) + '%', r.headline],
+    var c = r.counts, four = tilesOf(r), stats = [[r.kind === 'event' ? 'Trained' : 'Completed', num(r.done), unitOf(r, r.done)], ['Result', r.reached ? (r.kind === 'event' ? 'Done' : 'Reached') : num(r.percent, 0) + '%', r.headline],
       four[0], four[1], four[2], four[3]];
     stats.forEach(function (s, i) {
       var x = M + 14 + i * (CW - 14) / 6, w = (CW - 14) / 6 - 10;

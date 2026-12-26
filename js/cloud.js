@@ -601,7 +601,7 @@
     var getIt = '\n\nTo get the app: open the link in Safari, tap Share, then Add to Home Screen.';
     if (!goal) return who + ' has invited you to follow along on Deadline.' + getIt;
     var F = D.fmt, by = F.shortDate(goal.end) + ', ' + String(goal.end).slice(0, 4);
-    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + '\n' + F.num(+goal.target) + (goal.unit ? ' ' + goal.unit : '') + ' by ' + by + getIt;
+    return who + ' has invited you to join a goal:\n\n' + (goal.name || 'A new goal') + '\n' + F.num(+goal.target) + (goal.unit ? ' ' + F.unit(goal, +goal.target) : '') + ' by ' + by + getIt;
   }
   // The link goes first, with the words under it. Text that begins with a link reads, to the iPhone, as one
   // long link: it throws the line breaks away and sends only that, so the words vanish. An invisible
@@ -668,7 +668,7 @@
     return '<h2 class="group">Pick a Goal</h2><section class="rows">' + mine.map(function (g) {
       var on = g.id === C.shareGoal;
       return '<button class="set-row' + (on ? ' cur' : '') + '" data-cloud="share-pick" data-g="' + g.id + '" aria-pressed="' + on + '">' +
-        '<span class="set-text"><b>' + esc(g.name || 'My Goal') + '</b><span>' + esc(F.num(+g.target) + ' ' + F.unit(g) + ' by ' + F.shortDate(g.end) + ', ' + String(g.end).slice(0, 4)) + '</span></span>' +
+        '<span class="set-text"><b>' + esc(g.name || 'My Goal') + '</b><span>' + esc(F.num(+g.target) + ' ' + F.unit(g, +g.target) + ' by ' + F.shortDate(g.end) + ', ' + String(g.end).slice(0, 4)) + '</span></span>' +
         '<span class="pick-dot' + (on ? ' on' : '') + '"></span></button>';
     }).join('') + '</section>' +
       '<section class="card">' + inviteLinkBox(C.shareGoal) +
