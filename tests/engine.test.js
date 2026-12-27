@@ -410,3 +410,33 @@ test('days off at the very end do not leave part of the goal unasked', () => {
   }
   assert.ok(done >= 4189, 'exact follower reaches the goal, got ' + done);
 });
+
+test('finishing early does not break the streak or count as missed days', () => {
+  const g = goal({ target: 300, start: '2027-03-01', end: '2027-03-31', cadences: [], logs: { '2027-03-01': 100, '2027-03-02': 100, '2027-03-03': 100 } });
+  const s = E.summary(g, '2027-03-10');
+  assert.deepEqual([s.stats.streak, s.stats.daysHit, s.stats.daysCounted], [3, 3, 3]);
+});
+
+test('ten lots of 0.1 make 1', () => {
+  const logs = {}; for (let i = 1; i <= 10; i++) logs['2027-03-' + String(i).padStart(2, '0')] = 0.1;
+  const s = E.summary(goal({ target: 1, unit: 'miles', start: '2027-03-01', end: '2027-03-31', cadences: [], logs }), '2027-03-10');
+  assert.equal(s.done, 1); assert.equal(s.remaining, 0); assert.equal(s.percent, 100);
+});
+
+test('small goals: whole numbers for things you count, one decimal for things you measure', () => {
+  const small = (over) => E.summary(goal(Object.assign({ target: 500, start: '2027-01-01', end: '2027-03-07', cadences: [] }, over)), '2027-01-01');
+  assert.equal(small({ unit: 'Push-Ups' }).todayTarget, 8);
+  assert.equal(small({ unit: 'miles' }).todayTarget, 7.6);
+  assert.equal(small({ unit: 'Miles Run' }).todayTarget, 7.6);
+  assert.equal(small({ unit: 'smiles' }).todayTarget, 8);
+  assert.equal(small({ unit: 'laps', logs: { '2026-12-31': 1, '2027-01-01': 2.5 } }).plan.decimals, 1, 'someone logging halves gets decimals');
+  assert.equal(small({ unit: 'books', target: 12 }).todayTarget, 0.2);
+});
+
+test('a goal finished early has no empty weeks or months after the finish', () => {
+  const R = require('../js/report.js');
+  const logs = {}; for (let i = 1; i <= 10; i++) logs['2027-02-' + String(i).padStart(2, '0')] = 30;
+  const r = R.build(E, goal({ target: 300, unit: 'pages', start: '2027-02-01', end: '2027-04-30', logs }), '2027-03-20');
+  assert.equal(r.finishedKey, '2027-02-10');
+  assert.deepEqual([r.months.length, r.weeks.length, r.weeksHit, r.counts.missed, r.daysTaken], [1, 2, 2, 0, 10]);
+});

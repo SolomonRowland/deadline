@@ -9,7 +9,7 @@
   'use strict';
   var D = window.Deadline = window.Deadline || {};
   var cfg = window.DEADLINE_CLOUD || {};
-  var OUT = 'deadline.outbox', CACHE = 'deadline.cloud', LOCAL = 'deadline.localOnly', JOIN = 'deadline.join';
+  var OUT = 'deadline.outbox', OUT_FOR = 'deadline.outboxFor', HELD = 'deadline.outboxHeld', CACHE = 'deadline.cloud', LOCAL = 'deadline.localOnly', JOIN = 'deadline.join';
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   var C = {
@@ -44,6 +44,8 @@
     var m = String((e && (e.message || e.code)) || '');
     return (e && (e.status === 401 || e.code === 'PGRST301' || e.code === 'PGRST303')) || /jwt|token is expired|not authenticated|invalid claim/i.test(m);
   }
+  // The server is down or overloaded. That is never a reason to give up on a change.
+  function isBusy(e) { var s = e && +e.status; return s === 408 || s === 429 || s >= 500; }
   function isNetwork(e) { var m = String((e && e.message) || e || ''); return /failed to fetch|network|load failed|fetch|timeout/i.test(m) || (typeof navigator !== 'undefined' && navigator.onLine === false); }
 
   // ---------- mapping ----------
@@ -112,7 +114,12 @@
     try { C.outbox = JSON.parse(lsGet(OUT) || '[]'); } catch (e) { C.outbox = []; }
     C.sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     if (C.joinCode) { C.auth.mode = 'up'; C.sb.rpc('invite_info', { p_code: C.joinCode }).then(function (r) { C.joinInfo = r.data || null; app.render(); }); }
+    // Someone who has signed in on this phone sees their goals straight away, from the copy saved here. The sign-in is
+    // renewed in the background: with a weak signal, or none, that can take half a minute, and used to hold up the whole app.
+    C.user = storedUser();
+    if (C.user) { lsSet(LOCAL, null); loadCache(); C.ready = true; }
     C.sb.auth.onAuthStateChange(function (ev, s) {
+      if (!s && ev !== 'SIGNED_OUT' && storedUser()) return;   // couldn't renew it yet, but still signed in
       var u = (s && s.user) || null, changed = (u && u.id) !== (C.user && C.user.id);
       C.user = u;
       // Arrived from a "reset password" email: ask for the new password before anything else.
@@ -121,18 +128,47 @@
     });
     C.sb.auth.getSession().then(function (r) {
       var s = r && r.data && r.data.session;
-      C.user = s ? s.user : null;
-      if (C.user) { lsSet(LOCAL, null); loadCache(); }
+      var had = C.user;
+      C.user = s ? s.user : storedUser();
+      if (C.user && !had) { lsSet(LOCAL, null); loadCache(); }
+      if (!C.user && had) { C.ready = true; afterAuth(); return; }
       C.ready = true; app.render();
       if (C.user) { afterAuth(); syncZone(); }
     }, function () { C.ready = true; app.render(); });
     window.addEventListener('online', function () { flush(); pull(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden && C.user) { flush(); pull(); syncZone(); } });
-    setInterval(function () { if (C.user && !document.hidden) pull(); }, 60000);
+    setInterval(function () { if (C.user && !document.hidden) { flush(); pull(); } }, 60000);
+  }
+  // Who is signed in according to this phone, even if the sign-in needs renewing (the Supabase library's own saved copy).
+  function storedUser() {
+    try {
+      var s = JSON.parse(lsGet('sb-' + new URL(cfg.url).hostname.split('.')[0] + '-auth-token') || 'null');
+      return s && s.refresh_token && s.user && s.user.id ? s.user : null;
+    } catch (e) { return null; }
+  }
+  // Nothing is read or sent until the sign-in is good. Without it the server answers as if to a stranger: no goals, and
+  // every change refused.
+  function signedIn() {
+    return C.sb.auth.getSession().then(function (r) {
+      if (r && r.data && r.data.session) return;
+      var e = new Error(storedUser() ? 'Network: sign-in not renewed yet' : 'Not authenticated');
+      throw e;
+    });
+  }
+  // Changes that never got sent belong to the person who made them. They wait here through a sign-out (or a sign-in that
+  // ran out) and go up when that same person signs in again, never into someone else's account.
+  function claimOutbox() {
+    var held = {}, owner = lsGet(OUT_FOR);
+    try { held = JSON.parse(lsGet(HELD) || '{}'); } catch (e) { /* none */ }
+    if (C.outbox.length && owner && owner !== (C.user && C.user.id)) { held[owner] = (held[owner] || []).concat(C.outbox); C.outbox = []; }
+    if (C.user && held[C.user.id]) { C.outbox = held[C.user.id].concat(C.outbox); delete held[C.user.id]; }
+    lsSet(HELD, Object.keys(held).length ? JSON.stringify(held) : null);
+    saveOutbox();
   }
 
   function afterAuth() {
-    if (!C.user) { C.app.replaceGoals([]); lsSet(CACHE, null); C.outbox = []; saveOutbox(); C.app.render(); return; }
+    claimOutbox();
+    if (!C.user) { C.app.replaceGoals([]); lsSet(CACHE, null); C.app.render(true); return; }
     lsSet(LOCAL, null);
     // Deadlines made on this phone before signing in move into the account.
     var local = C.app.state().goals.filter(function (g) { return !g.ownerId; });
@@ -159,7 +195,7 @@
   }
 
   // ---------- outbox ----------
-  function saveOutbox() { lsSet(OUT, JSON.stringify(C.outbox)); }
+  function saveOutbox() { lsSet(OUT, JSON.stringify(C.outbox)); if (C.user) lsSet(OUT_FOR, C.user.id); }
   function keyOf(op) { return op.t === 'log' ? 'log:' + op.id + ':' + op.day : op.t + ':' + op.id; }
   function queue(op, quiet) {
     if (!C.enabled || !C.user) return;
@@ -200,13 +236,14 @@
     if (!C.enabled || !C.user || C.flushing || !C.outbox.length) return Promise.resolve();
     C.flushing = true;
     var op = C.outbox[0];
-    return Promise.resolve(send(op)).then(function (r) {
-      if (r && r.error) throw r.error;
+    return signedIn().then(function () { return send(op); }).then(function (r) {
+      if (r && r.error) { r.error.status = r.error.status || r.status; throw r.error; }
+      if (C.pulling) C.acked.push(op);   // what's being pulled may have been read before this arrived
       if (C.outbox[0] === op) C.outbox.shift();
       saveOutbox(); C.err = '';
     }).then(function () { C.flushing = false; if (C.outbox.length) return flush(); C.lastSync = new Date(); }, function (e) {
       C.flushing = false;
-      if (isNetwork(e)) { C.err = ''; return; }
+      if (isNetwork(e) || isBusy(e)) { C.err = ''; return; }   // stays in the outbox; tried again within a minute
       if (isAuthError(e)) { C.err = 'Your sign-in ran out. Sign out and back in to sync. Your changes are safe on this phone.'; C.app.render(); return; }
       // The database hasn't had its 2.5 upgrade after all: send it again the old way.
       if (C.v2 && /settings|extra/.test(String(e && e.message)) && /column/i.test(String(e && e.message))) { C.v2 = false; lsSet(V2, null); return flush(); }
@@ -218,10 +255,12 @@
   }
 
   // ---------- pull ----------
+  // Always in key order: without one, the pages of a long list can overlap and leave rows out.
+  var KEYS = { deadlines: ['id'], members: ['deadline_id', 'user_id'], logs: ['deadline_id', 'user_id', 'day'], profiles: ['id'], invites: ['code'], account_shares: ['owner_id', 'member_id'] };
   function all(table, cols) {
     var out = [], size = 1000;
     function page(from) {
-      return C.sb.from(table).select(cols).range(from, from + size - 1).then(function (r) {
+      return KEYS[table].reduce(function (q, k) { return q.order(k); }, C.sb.from(table).select(cols)).range(from, from + size - 1).then(function (r) {
         if (r.error) throw r.error;
         out = out.concat(r.data || []);
         return r.data && r.data.length === size ? page(from + size) : out;
@@ -232,17 +271,21 @@
   function pull() {
     if (!C.enabled || !C.user) return Promise.resolve();
     if (C.pulling) { C.pullAgain = true; return Promise.resolve(); }
-    C.pulling = true;
-    return probe().then(function () { return Promise.all([
+    C.pulling = true; C.acked = [];
+    var who = C.user.id;
+    return signedIn().then(probe).then(function () { return Promise.all([
       all('deadlines', '*'), all('members', 'deadline_id,user_id,role,rest_days,joined_at'), all('logs', 'deadline_id,user_id,day,amount' + (C.v2 ? ',extra' : '')),
       all('profiles', 'id,name,email'), all('invites', '*'), all('account_shares', '*')
     ]); }).then(function (r) {
+      if (!C.user || C.user.id !== who) return;   // signed out meanwhile
       C.profiles = {}; r[3].forEach(function (p) { C.profiles[p.id] = p; });
       C.invites = r[4]; C.shares = r[5].filter(function (s) { return s.owner_id === C.user.id; });
       C.sharedWithMe = r[5].filter(function (s) { return s.member_id === C.user.id; });
-      var goals = build(r[0], r[1], r[2]);
+      // Anything sent while this was loading goes on top, so a set just logged can't vanish for a moment (and the next
+      // set be added to the old total).
+      var goals = applyOps(build(r[0], r[1], r[2]), C.acked);
       lsSet(CACHE, JSON.stringify({ uid: C.user.id, goals: goals, profiles: C.profiles, invites: C.invites, shares: C.shares, sharedWithMe: C.sharedWithMe }));
-      C.app.replaceGoals(applyOutbox(goals));
+      C.app.replaceGoals(applyOps(goals, C.outbox));
       C.lastSync = new Date(); C.err = '';
       C.app.render();
     }).catch(function (e) { if (!isNetwork(e)) { C.err = friendly(e); C.app.render(); } })
@@ -253,7 +296,7 @@
       var c = JSON.parse(lsGet(CACHE) || 'null');
       if (!c || c.uid !== C.user.id) return;
       C.profiles = c.profiles || {}; C.invites = c.invites || []; C.shares = c.shares || []; C.sharedWithMe = c.sharedWithMe || [];
-      C.app.replaceGoals(applyOutbox(c.goals || []));
+      C.app.replaceGoals(applyOps(c.goals || [], C.outbox));
     } catch (e) { /* ignore */ }
   }
   function build(rows, members, logs) {
@@ -266,7 +309,7 @@
       ms.forEach(function (m) { people[m.user_id] = { role: m.role, restDays: m.rest_days || {}, logs: {}, more: {}, joined: m.joined_at }; });
       logs.forEach(function (l) {
         if (l.deadline_id !== r.id) return;
-        if (!people[l.user_id]) people[l.user_id] = { role: 'participant', restDays: {}, logs: {}, more: {} };
+        if (!people[l.user_id]) return;   // they left or were removed: their old days don't put them back on the team
         people[l.user_id].logs[l.day] = +l.amount;
         if (l.extra) people[l.user_id].more[l.day] = l.extra;
       });
@@ -284,9 +327,9 @@
       }, C.v2 ? r.settings : prev[r.id] ? settingsOf(old) : held.settings);
     }).sort(function (a, b) { return a.created - b.created; });
   }
-  function applyOutbox(goals) {
+  function applyOps(goals, ops) {
     var by = {}; goals.forEach(function (g) { by[g.id] = g; });
-    C.outbox.forEach(function (op) {
+    ops.forEach(function (op) {
       var g = by[op.id];
       if (op.t === 'deadline') {
         if (!g) { g = by[op.id] = { id: op.id, ownerId: C.user.id, role: 'owner', logs: {}, restDays: {}, more: {}, people: {}, created: Date.now() }; goals.push(g); }
@@ -325,6 +368,8 @@
   }
   function acceptInvite(code) {
     return C.sb.rpc('accept_invite', { p_code: code }).then(function (r) {
+      if (r.error) r.error.status = r.error.status || r.status;
+      if (r.error && (isNetwork(r.error) || isBusy(r.error))) throw r.error;   // the link still works: tried again next time
       lsSet(JOIN, null); C.joinCode = ''; C.joinInfo = null;
       if (r.error) throw r.error;
       return pull().then(function () {
@@ -696,6 +741,8 @@
     var b = e.target.closest('[data-cloud]');
     if (!b || b.tagName === 'FORM') return;
     var act = b.getAttribute('data-cloud'), goalId = b.getAttribute('data-g');
+    // Removing someone can't be undone from here, so it takes a second tap, like leaving.
+    if ((act === 'remove' || act === 'unshare') && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap Again'; return; }
     if (act === 'mode') {
       // Keep what's typed when switching between Sign in, Create account and Forgot password.
       var typed = {};

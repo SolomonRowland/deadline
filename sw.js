@@ -1,5 +1,5 @@
 // Deadline offline cache. Bump VERSION whenever a file changes so phones pick up the update.
-var VERSION = 'deadline-v67';
+var VERSION = 'deadline-v68';
 var FILES = ['./', './index.html', './css/styles.css', './js/engine.js', './js/notify.js', './js/report.js', './js/pdf.js', './js/store.js', './js/views.js', './js/help.js', './js/reminders.js', './js/settings.js', './js/cloud.js', './js/app.js', './js/config.js', './vendor/supabase.js', './manifest.webmanifest', './img/smoke.webp', './fonts/chakra-petch-500.woff2', './fonts/chakra-petch-600.woff2', './fonts/chakra-petch-700.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {
@@ -10,15 +10,30 @@ self.addEventListener('activate', function (e) {
     return Promise.all(keys.filter(function (k) { return /^deadline-v\d+$/.test(k) && k !== VERSION; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
-// Network first so updates arrive, cache when offline.
+// Network first so updates arrive, the saved copy when offline. On a weak signal the saved copy is used after
+// 2.5 seconds, for every file of that visit, so the app opens instead of hanging and never mixes two versions.
+var PATIENCE = 2500, slowUntil = 0;
+function saved(request) {
+  return caches.open(VERSION).then(function (c) {
+    return c.match(request, { ignoreSearch: request.mode === 'navigate' }).then(function (r) { return r || (request.mode === 'navigate' ? c.match('./index.html') : undefined); });
+  });
+}
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Supabase calls go straight to the network
   if (/\/version\.json$/.test(url.pathname)) return; // the update check always asks the server
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(function (res) {
-    if (res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(e.request, copy); }); }
-    return res;
-  }).catch(function () { return caches.open(VERSION).then(function (c) { return c.match(e.request).then(function (r) { return r || c.match('./index.html'); }); }); }));
+  e.respondWith(saved(e.request).then(function (copy) {
+    if (copy && Date.now() < slowUntil) return copy;
+    var live = fetch(e.request, { cache: 'no-cache' }).then(function (res) {
+      if (res.ok && !url.search) { var keep = res.clone(); caches.open(VERSION).then(function (c) { c.put(e.request, keep); }); }
+      return res;
+    });
+    if (!copy) return live;
+    return new Promise(function (done) {
+      var timer = setTimeout(function () { slowUntil = Date.now() + 10000; done(copy); }, PATIENCE);
+      live.then(function (res) { clearTimeout(timer); done(res.status >= 500 ? copy : res); }, function () { clearTimeout(timer); done(copy); });
+    });
+  }));
 });
 // A push from the Deadline server: show it, and set the app icon badge to how many goals still need something today.
 self.addEventListener('push', function (e) {

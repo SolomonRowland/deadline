@@ -10,6 +10,9 @@
   // Redraw. Staying on the same screen, only what changed is touched, so typing, focus, scroll and
   // animations carry on undisturbed. Moving to another screen redraws it fresh.
   var lastScreen = null;
+  // The goal form is on screen: either editing, or someone's very first goal, which shows on Today. Redrawing it from
+  // the background (a sync, coming back to the app) would clear the boxes they've ticked.
+  function formOpen() { return ui.tab === 'edit' || (!!document.getElementById('ed') && !S.current()); }
   function onSizePage() { return ui.tab === 'settings' && ui.page === 'size'; }
   function render() {
     if (S.size() !== S.savedSize() && !onSizePage()) S.trySize(null); // left without locking: back to the saved size
@@ -233,6 +236,11 @@
     if (fd.has('target')) { var t = F.parseNum(fd.get('target')); goal.target = isNaN(t) ? '' : t; }
     var names = fd.getAll('xname'), aggs = fd.getAll('xagg');
     goal.extras = names.map(function (n, i) { return { id: i ? 'b' : 'a', name: String(n).trim(), agg: aggs[i] }; });
+    if (document.getElementById('subs')) {
+      goal.cadences = fd.getAll('cad').map(function (type) { return type === 'days' ? { type: 'days', n: Math.floor(+fd.get('cadN')) || '' } : { type: type }; });
+      var totals = fd.getAll('ctarget'), labels = fd.getAll('clabel');
+      goal.custom = fd.getAll('cdate').map(function (date, i) { var n = F.parseNum(totals[i]); return { date: date, target: isNaN(n) ? null : n, label: labels[i] }; });
+    }
     goal.offDays = fd.getAll('off').map(Number);
     if (fd.get('catchUp')) goal.catchUp = fd.get('catchUp');
     if (fd.has('peak')) { var tr = trainFrom(fd); if (isNaN(tr.from)) tr.from = ''; if (isNaN(tr.peak)) tr.peak = ''; goal.train = tr; }
@@ -506,7 +514,7 @@
   // ---------- start-up ----------
   // Redraw when the day rolls over or the app comes back to the front, unless a form is open.
   var lastDay = E.localTodayKey();
-  function refresh() { if (ui.tab !== 'edit') render(); R.schedule(); }
+  function refresh() { if (!formOpen()) render(); R.schedule(); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
   setInterval(function () {
     var today = E.localTodayKey();
@@ -603,7 +611,7 @@
       var next = j && j.version && D.settings.newer(j.version, D.settings.APP_VERSION) ? String(j.version) : null;
       if (next === (ui.update || null)) return;
       ui.update = next;
-      if (ui.tab !== 'edit' && !ui.sheet) render();
+      if (!formOpen() && !ui.sheet) render();
     }).catch(function () { /* offline: try again next time */ });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); });
@@ -657,7 +665,8 @@
   D.cloud.init({
     state: function () { return state; },
     save: S.save,
-    render: function () { if (ui.tab !== 'edit') render(); },
+    // force: signed out. The sign-in page shows even over an open form.
+    render: function (force) { if (force && ui.tab === 'edit') ui.tab = 'today'; if (force || !formOpen()) render(); },
     toast: function (text) { toast(text); },
     replaceGoals: S.replaceGoals,
     pick: function (id) { state.currentId = id; S.save(); go({ tab: 'today', page: null, who: null, report: false }); }

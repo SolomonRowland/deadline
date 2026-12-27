@@ -31,7 +31,7 @@
           'Made a mistake? Tap Undo on the message that appears, or tap Edit Today and type the right total.',
           'To fill in an earlier day, open the Calendar tab and tap that day.'
         ],
-        notes: ['The ring shows what\'s left today. It turns into a tick when today is covered.'] },
+        notes: ['The ring shows what\'s left today. It says Completed when today is covered.'] },
       { id: 'install', title: 'Put Deadline on Your Home Screen', summary: 'Opens full screen like any other app and works offline.',
         steps: [
           'In Safari, open Settings in Deadline, tap Add to Home Screen, then Open Share Page.',

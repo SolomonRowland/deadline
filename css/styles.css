@@ -470,7 +470,7 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 /* 18. Completion report */
 .tagline { font: 600 13px/1.3 var(--head); letter-spacing: .08em; color: var(--muted); text-align: center; margin: 0; }
 .login-logo .tagline { margin-top: -4px; }
-.about .tagline { margin: 6px 0 2px; }
+.about .tagline { margin: 6px 0 2px; text-align: left; }
 .report-row { margin: 0 0 12px; }
 .report-row .set-row { border-color: var(--laser-edge); }
 .report-row .set-icon { color: var(--laser-text); }

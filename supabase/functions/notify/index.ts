@@ -176,6 +176,19 @@ import webpush from 'npm:web-push@3.6.7';
     return weeks;
   }
 
+  // Miles, hours, pounds and money come in parts; push-ups, pages and laps don't.
+  var MEASURED = /(^|[^a-z])(mi|miles?|km|kms|kilomet(er|re)s?|k|met(er|re)s?|m|yards?|yds?|feet|ft|hours?|hrs?|h|gallons?|gal|lit(er|re)s?|l|ounces?|oz|pounds?|lbs?|kg|kgs|kilos?|kilograms?|grams?|tons?|acres?|dollars?|usd|euros?|[$€£])([^a-z]|$)/i;
+  function isWhole(x) { return Math.abs(x - Math.round(x)) < EPS; }
+  // Show a goal to one decimal place? Only small ones (under 20 a day), and only when parts make sense: the unit is
+  // measured, a fraction has been typed somewhere, or an even day is less than one. 7.6 push-ups a day reads as 8.
+  function usesDecimals(goal, total, perDay) {
+    if (goal.kind === 'count' || perDay >= 20) return false;
+    if (goal.kind === 'event' || perDay < 1 || !isWhole(total) || MEASURED.test(goal.unit || '')) return true;
+    var logs = goal.logs || {};
+    return Object.keys(logs).some(function (k) { return !isWhole(+logs[k] || 0); }) ||
+      (goal.custom || []).some(function (c) { return c && c.target != null && c.target !== '' && !isWhole(+c.target || 0); });
+  }
+
   // ---------- plan ----------
   // Everything about a deadline that doesn't depend on what day it is.
   function buildPlan(goal) {
@@ -267,8 +280,8 @@ import webpush from 'npm:web-push@3.6.7';
       mode: goal.catchUp === 'next' ? 'next' : 'spread', loose: loose, kind: goal.kind === 'event' || loose ? goal.kind : 'total',
       active: active, activeSum: activeSum, logSum: logSum, pace: pace,
       checkpoints: checkpoints, cadenceLists: cadenceLists,
-      // Small goals (under 20 a day) are shown to one decimal place; everything else in whole numbers.
-      decimals: !loose && total / scheduledTotal < 20 ? 1 : 0
+      small: total / scheduledTotal < 20,
+      decimals: usesDecimals(goal, total, total / scheduledTotal) ? 1 : 0
     };
   }
 
@@ -282,7 +295,8 @@ import webpush from 'npm:web-push@3.6.7';
   // Total logged from the start through `day`.
   function doneThrough(plan, day) {
     if (day < plan.start) return 0;
-    return plan.logSum[Math.min(day, plan.end) - plan.start + 1];
+    // Logs have at most two decimals. Rounding here keeps ten lots of 0.1 equal to 1, not a hair under it.
+    return Math.round(plan.logSum[Math.min(day, plan.end) - plan.start + 1] * 100) / 100;
   }
   function loggedOn(plan, day) { return +(plan.goal.logs || {})[dayToKey(day)] || 0; }
   // Where the pace line says you should be by the end of `day`.
@@ -309,14 +323,14 @@ import webpush from 'npm:web-push@3.6.7';
     return cp && cp.day === day ? cp : null;
   }
 
-  // Daily numbers are rounded to friendly steps (90 or 115, not 91 or 113; steps of 1 under 10, 5 under 1,000, then 10, then 50) while there is more than one active day
+  // Daily numbers are rounded to friendly steps (90 or 115, not 91 or 113; steps of 1 under 10, 5 under 1,000, then 10, then 50; goals under 20 a day count in ones up to 20) while there is more than one active day
   // left before the next checkpoint. They round UP to the step, so doing the number shown always covers what the
   // plan needs that day (it can never leave you behind). Each new day is worked out again from what is actually
   // left, and the last day before a checkpoint takes the exact remainder, which is a little smaller.
-  function friendlyStep(x) { return x < 10 ? 1 : x < 1000 ? 5 : x < 5000 ? 10 : 50; }
+  function friendlyStep(x, small) { return x < 10 || (small && x < 20) ? 1 : x < 1000 ? 5 : x < 5000 ? 10 : 50; }
   function friendly(plan, x, daysLeft) {
     if (plan.decimals || !(daysLeft > 1) || !(x > EPS)) return roundUp(plan, x);
-    var step = friendlyStep(x), n = Math.ceil(x / step - EPS) * step;
+    var step = friendlyStep(x, plan.small), n = Math.ceil(x / step - EPS) * step;
     return n > 0 ? n : roundUp(plan, x);
   }
   // A day's target, rounded: friendly while days remain, exact on the last day before a checkpoint.
@@ -421,6 +435,7 @@ import webpush from 'npm:web-push@3.6.7';
       if (!isActive(plan, day)) continue;                  // days off neither count nor break a streak
       var made = logged > 0 && logged >= (targets[day] || 0) - EPS;
       if (day === today && !made) continue;                // today isn't over yet
+      if (!made && !plan.loose && !((targets[day] || 0) > EPS)) continue;   // nothing was due (the goal was already reached)
       counted++;
       if (made) { hit++; if (streakOpen) streak++; } else streakOpen = false;
     }
@@ -450,7 +465,7 @@ import webpush from 'npm:web-push@3.6.7';
       dayNum: today - plan.start + 1, totalDays: plan.count, daysUntilStart: plan.start - today,
       target: plan.total, done: done, remaining: Math.max(0, plan.total - done),
       percent: plan.total ? Math.min(100, done / plan.total * 100) : 0,
-      doneToday: doneToday, todayTarget: todayTarget, todayLeft: Math.max(0, todayTarget - doneToday),
+      doneToday: doneToday, todayTarget: todayTarget, todayLeft: Math.max(0, Math.round((todayTarget - doneToday) * 100) / 100),
       isRest: isLive && !isActive(plan, today),
       offStanding: isLive && (goal.offDays || []).indexOf(parts(today).dow) >= 0,
       activeLeft: activeBetween(plan, today, plan.end),
@@ -543,7 +558,11 @@ import webpush from 'npm:web-push@3.6.7';
   }
 
   // ---------- formatting ----------
-  function num(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // 1234.5 -> "1,234.5", 45 -> "45". One decimal place, and only when there is one: 0.3 miles is not "0 miles".
+  function num(n) {
+    var p = (Math.round(n * 10) / 10).toString().split('.');
+    return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (p[1] ? '.' + p[1] : '');
+  }
   // The unit as it reads after a number: "Push-Ups", or "Push-Up" after a 1.
   function unit(goal, n) { return !goal.unit ? 'done' : n != null && num(n) === '1' ? singular(goal.unit) : goal.unit; }
   // One of something, from what the person typed: Push-Ups -> Push-Up, Miles Run -> Mile Run, Stories -> Story.
@@ -576,9 +595,10 @@ import webpush from 'npm:web-push@3.6.7';
     };
   }
   // Due when the set time has passed today (within the window) and it hasn't gone out today yet.
+  // The schedule runs every 15 minutes, so a time after 11:44 PM goes out at 11:45, not after midnight on the wrong day.
   function due(time, local, lastKey) {
     if (!time) return false;
-    var at = minutesOf(time);
+    var at = Math.min(minutesOf(time), 23 * 60 + 44);
     return local.minutes >= at && local.minutes < at + WINDOW_MINUTES && lastKey !== local.key;
   }
 
@@ -616,6 +636,7 @@ import webpush from 'npm:web-push@3.6.7';
     return { kind: 'evening', title: goal.name || 'Deadline',
       body: num(s.todayLeft) + ' left to stay on pace today. ' + num(s.doneToday) + ' of ' + num(s.todayTarget) + ' done.' };
   }
+  function daysUntil(n) { return 'Next one due ' + (n === 0 ? 'today.' : n === 1 ? 'tomorrow.' : 'in ' + n + ' days.'); }
   // The last 7 days (today included) and what the next 7 ask for.
   function weekly(E, goal, s) {
     var p = s.plan;
@@ -623,20 +644,26 @@ import webpush from 'npm:web-push@3.6.7';
     var from = Math.max(p.start, s.today - 6), to = Math.min(s.today, p.end);
     var done = E.doneThrough(p, to) - E.doneThrough(p, from - 1);
     var planned = E.paceThrough(p, to) - E.paceThrough(p, from - 1);
+    if (!p.decimals) planned = Math.round(planned);
     var best = 0;
     for (var d = from; d <= to; d++) best = Math.max(best, +(goal.logs || {})[E.dayToKey(d)] || 0);
     var next = 0;
     for (d = s.today + 1; d <= Math.min(s.today + 7, p.end); d++) next += s.targets[d] || 0;
+    // A handful of big ones: no weekly plan to compare with, so say where it stands.
+    if (s.kind === 'count') {
+      return { kind: 'weekly', title: (goal.name || 'Deadline') + ': your week', body: (done > 0 ? num(done) + ' this week. ' : '') + num(s.done) + ' of ' + num(s.target) + ' ' + unit(goal, s.target) + ' done.' +
+        (s.done >= s.target ? ' Goal reached.' : s.today >= p.end ? ' The deadline has passed.' : s.nextDue ? (s.overdue ? ' The next one is overdue.' : ' ' + daysUntil(s.nextDueDay - s.today)) : '') };
+    }
     var body = 'This week: ' + num(done) + ' of ' + num(planned) + ' ' + unit(goal, planned) + '.';
     if (s.stats.streak > 1) body += ' Streak: ' + s.stats.streak + ' days.';
     if (best > 0) body += ' Best day: ' + num(best) + '.';
-    body += s.today < p.end ? ' Next week: ' + num(next) + '.' : ' The deadline has passed: ' + num(s.done) + ' of ' + num(s.target) + ' in all.';
+    body += s.done >= s.target ? ' Goal reached.' : s.today < p.end ? ' Next week: ' + num(next) + '.' : ' The deadline has passed: ' + num(s.done) + ' of ' + num(s.target) + ' in all.';
     return { kind: 'weekly', title: (goal.name || 'Deadline') + ': your week', body: body };
   }
 
-  // A goal still needs something today: it's running, today isn't a day off, and at least 1 is left.
+  // A goal still needs something today: it's running, today isn't a day off, and some is left.
   // The app icon counts these goals (not the amounts, which can be different units).
-  function owes(s) { return s.status === 'active' && !s.isRest && Math.round(s.todayLeft) > 0; }
+  function owes(s) { return s.status === 'active' && !s.isRest && s.todayLeft > 0; }
   function badgeCount(E, goals, todayKey) { return goals.filter(function (g) { return owes(E.summary(g, todayKey)); }).length; }
   // Everything due right now for one phone.
   //   goals     the deadlines this person takes part in, with their own logs and days off

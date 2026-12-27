@@ -60,7 +60,7 @@
 
   // ---------- calendar reminders ----------
   function icsDate(key) { return key.replace(/-/g, ''); }
-  function icsText(s) { return String(s).replace(/[\;,]/g, function (c) { return '\\' + c; }).replace(/\n/g, '\\n'); }
+  function icsText(s) { return String(s).replace(/[\\;,]/g, function (c) { return '\\' + c; }).replace(/\n/g, '\\n'); }
   // A repeating event at the morning and evening times, from today (or the start date) through the deadline.
   function calendarFile(goal) {
     var p = prefs(), times = [p.morning, p.evening].filter(Boolean);
@@ -119,8 +119,13 @@
     clearTimeout(timer);
     if (!permitted() || D.cloud.pushOn() || framed) return;
     var local = N.localNow(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    if (!localSent.key || localSent.key !== local.key) localSent = { key: local.key, morning: local.key, evening: local.key, weekly: local.key, checkpoint: local.key };
-    // Mark everything before now as already handled, then check again each minute.
+    // Opening the app: what was due earlier today has already been and gone. What's still to come today is not marked.
+    if (localSent.key !== local.key) {
+      var p = prefs();
+      localSent = { key: local.key };
+      [['morning', p.morning], ['evening', p.evening], ['weekly', p.weekly], ['checkpoint', '07:00']].concat(p.reminders.map(function (r) { return ['r:' + r.id, r.time]; }))
+        .forEach(function (x) { if (N.due(x[1], local, null)) localSent[x[0]] = local.key; });
+    }
     timer = setTimeout(function tick() {
       var now = N.localNow(Intl.DateTimeFormat().resolvedOptions().timeZone);
       if (now.key !== localSent.key) localSent = { key: now.key };

@@ -170,6 +170,19 @@
     return weeks;
   }
 
+  // Miles, hours, pounds and money come in parts; push-ups, pages and laps don't.
+  var MEASURED = /(^|[^a-z])(mi|miles?|km|kms|kilomet(er|re)s?|k|met(er|re)s?|m|yards?|yds?|feet|ft|hours?|hrs?|h|gallons?|gal|lit(er|re)s?|l|ounces?|oz|pounds?|lbs?|kg|kgs|kilos?|kilograms?|grams?|tons?|acres?|dollars?|usd|euros?|[$€£])([^a-z]|$)/i;
+  function isWhole(x) { return Math.abs(x - Math.round(x)) < EPS; }
+  // Show a goal to one decimal place? Only small ones (under 20 a day), and only when parts make sense: the unit is
+  // measured, a fraction has been typed somewhere, or an even day is less than one. 7.6 push-ups a day reads as 8.
+  function usesDecimals(goal, total, perDay) {
+    if (goal.kind === 'count' || perDay >= 20) return false;
+    if (goal.kind === 'event' || perDay < 1 || !isWhole(total) || MEASURED.test(goal.unit || '')) return true;
+    var logs = goal.logs || {};
+    return Object.keys(logs).some(function (k) { return !isWhole(+logs[k] || 0); }) ||
+      (goal.custom || []).some(function (c) { return c && c.target != null && c.target !== '' && !isWhole(+c.target || 0); });
+  }
+
   // ---------- plan ----------
   // Everything about a deadline that doesn't depend on what day it is.
   function buildPlan(goal) {
@@ -261,8 +274,8 @@
       mode: goal.catchUp === 'next' ? 'next' : 'spread', loose: loose, kind: goal.kind === 'event' || loose ? goal.kind : 'total',
       active: active, activeSum: activeSum, logSum: logSum, pace: pace,
       checkpoints: checkpoints, cadenceLists: cadenceLists,
-      // Small goals (under 20 a day) are shown to one decimal place; everything else in whole numbers.
-      decimals: !loose && total / scheduledTotal < 20 ? 1 : 0
+      small: total / scheduledTotal < 20,
+      decimals: usesDecimals(goal, total, total / scheduledTotal) ? 1 : 0
     };
   }
 
@@ -276,7 +289,8 @@
   // Total logged from the start through `day`.
   function doneThrough(plan, day) {
     if (day < plan.start) return 0;
-    return plan.logSum[Math.min(day, plan.end) - plan.start + 1];
+    // Logs have at most two decimals. Rounding here keeps ten lots of 0.1 equal to 1, not a hair under it.
+    return Math.round(plan.logSum[Math.min(day, plan.end) - plan.start + 1] * 100) / 100;
   }
   function loggedOn(plan, day) { return +(plan.goal.logs || {})[dayToKey(day)] || 0; }
   // Where the pace line says you should be by the end of `day`.
@@ -303,14 +317,14 @@
     return cp && cp.day === day ? cp : null;
   }
 
-  // Daily numbers are rounded to friendly steps (90 or 115, not 91 or 113; steps of 1 under 10, 5 under 1,000, then 10, then 50) while there is more than one active day
+  // Daily numbers are rounded to friendly steps (90 or 115, not 91 or 113; steps of 1 under 10, 5 under 1,000, then 10, then 50; goals under 20 a day count in ones up to 20) while there is more than one active day
   // left before the next checkpoint. They round UP to the step, so doing the number shown always covers what the
   // plan needs that day (it can never leave you behind). Each new day is worked out again from what is actually
   // left, and the last day before a checkpoint takes the exact remainder, which is a little smaller.
-  function friendlyStep(x) { return x < 10 ? 1 : x < 1000 ? 5 : x < 5000 ? 10 : 50; }
+  function friendlyStep(x, small) { return x < 10 || (small && x < 20) ? 1 : x < 1000 ? 5 : x < 5000 ? 10 : 50; }
   function friendly(plan, x, daysLeft) {
     if (plan.decimals || !(daysLeft > 1) || !(x > EPS)) return roundUp(plan, x);
-    var step = friendlyStep(x), n = Math.ceil(x / step - EPS) * step;
+    var step = friendlyStep(x, plan.small), n = Math.ceil(x / step - EPS) * step;
     return n > 0 ? n : roundUp(plan, x);
   }
   // A day's target, rounded: friendly while days remain, exact on the last day before a checkpoint.
@@ -415,6 +429,7 @@
       if (!isActive(plan, day)) continue;                  // days off neither count nor break a streak
       var made = logged > 0 && logged >= (targets[day] || 0) - EPS;
       if (day === today && !made) continue;                // today isn't over yet
+      if (!made && !plan.loose && !((targets[day] || 0) > EPS)) continue;   // nothing was due (the goal was already reached)
       counted++;
       if (made) { hit++; if (streakOpen) streak++; } else streakOpen = false;
     }
@@ -444,7 +459,7 @@
       dayNum: today - plan.start + 1, totalDays: plan.count, daysUntilStart: plan.start - today,
       target: plan.total, done: done, remaining: Math.max(0, plan.total - done),
       percent: plan.total ? Math.min(100, done / plan.total * 100) : 0,
-      doneToday: doneToday, todayTarget: todayTarget, todayLeft: Math.max(0, todayTarget - doneToday),
+      doneToday: doneToday, todayTarget: todayTarget, todayLeft: Math.max(0, Math.round((todayTarget - doneToday) * 100) / 100),
       isRest: isLive && !isActive(plan, today),
       offStanding: isLive && (goal.offDays || []).indexOf(parts(today).dow) >= 0,
       activeLeft: activeBetween(plan, today, plan.end),

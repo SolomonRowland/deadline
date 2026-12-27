@@ -163,10 +163,12 @@
   // For small tiles: 1,234,567 -> "1.23M", 125,000 -> "125K"; smaller numbers as usual.
   function short(n) {
     var a = Math.abs(n);
-    if (a >= 1e6) return (n / 1e6).toLocaleString(undefined, { maximumFractionDigits: a >= 1e8 ? 0 : 2 }) + 'M';
+    if (a >= 999500) return (n / 1e6).toLocaleString(undefined, { maximumFractionDigits: a >= 1e8 ? 0 : 2 }) + 'M';
     if (a >= 1e5) return Math.round(n / 1e3).toLocaleString() + 'K';
     return num(n);
   }
+  // A percentage, rounded down so it only reads 100% when the goal is really done.
+  function percent(p, decimals) { var k = decimals ? 10 : 1; return num(Math.floor(p * k + 1e-6) / k, decimals || 0) + '%'; }
   function plural(n, word) { return num(n) + ' ' + word + (Math.round(n) === 1 ? '' : 's'); }
   function shortDate(key) { var p = E.parts(E.keyToDay(key)); return MON[p.m] + ' ' + p.d; }
   function longDate(key) { var p = E.parts(E.keyToDay(key)); return DOW[p.dow] + ', ' + MON[p.m] + ' ' + p.d + ', ' + p.y; }
@@ -188,6 +190,6 @@
     THEMES: THEMES, theme: theme, setTheme: setTheme, applyTheme: applyTheme,
     me: me, shared: shared, canEdit: canEdit, takesPart: takesPart, viewedUser: viewedUser, viewedGoal: viewedGoal, canLog: canLog
   };
-  D.fmt = { DOW: DOW, esc: esc, num: num, short: short, parseNum: parseNum, inputNum: inputNum, plural: plural, shortDate: shortDate, longDate: longDate, dayLabel: dayLabel, unit: unit };
+  D.fmt = { DOW: DOW, esc: esc, num: num, short: short, parseNum: parseNum, inputNum: inputNum, percent: percent, plural: plural, shortDate: shortDate, longDate: longDate, dayLabel: dayLabel, unit: unit };
   applyTheme(); applySize();
 })();

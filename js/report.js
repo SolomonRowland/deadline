@@ -32,7 +32,6 @@
     var last = Math.min(today, plan.end), total = plan.total;
     var round = function (x) { return plan.decimals ? Math.round(x * 10) / 10 : Math.round(x); };
     var logs = goal.logs || {}, more = goal.more || {}, kind = plan.kind, wins = [];
-
     var days = [], counts = { hit: 0, partial: 0, missed: 0, off: 0, free: 0 };
     var best = { amount: 0, key: null }, finishedDay = null;
     var streak = 0, longest = 0, longestEnd = null, day;
@@ -60,15 +59,18 @@
       out.active = out.hit + out.partial + out.missed;
       return out;
     }
+    // Finished early: the weeks and months stop there (or at the last thing logged), so none after it look missed.
+    var stop = last;
+    if (kind !== 'event' && finishedDay != null) while (stop > finishedDay && !days[stop - plan.start].done) stop--;
     var weeks = [], months = [], from = plan.start, weekStart = goal.weekStart === 0 ? 0 : 1;
-    for (day = plan.start; day <= last; day++) {
-      var endsWeek = day === last || E.parts(day + 1).dow === weekStart;
+    for (day = plan.start; day <= stop; day++) {
+      var endsWeek = day === stop || E.parts(day + 1).dow === weekStart;
       if (endsWeek) { weeks.push(span(from, day, 'Week ' + (weeks.length + 1))); from = day + 1; }
     }
     from = plan.start;
-    for (day = plan.start; day <= last; day++) {
+    for (day = plan.start; day <= stop; day++) {
       var p = E.parts(day);
-      if (day === last || E.parts(day + 1).m !== p.m) { months.push(span(from, day, MONTHS[p.m] + ' ' + p.y)); from = day + 1; }
+      if (day === stop || E.parts(day + 1).m !== p.m) { months.push(span(from, day, MONTHS[p.m] + ' ' + p.y)); from = day + 1; }
     }
 
     var doneAll = E.doneThrough(plan, last), counted = counts.hit + counts.partial + counts.missed;
@@ -76,7 +78,8 @@
     var daysEarly = reached && finishedDay != null ? plan.end - finishedDay : 0;
     var headline = !reached ? Math.floor(doneAll / total * 100) + '% of the goal'
       : daysEarly > 0 ? 'Finished ' + daysEarly + (daysEarly === 1 ? ' day' : ' days') + ' early' : 'Finished on deadline day';
-    var weeksHit = weeks.filter(function (w) { return w.done > 0 && w.done >= w.planned - 0.5; }).length;
+    var near = plan.decimals ? 0.05 : 0.5;   // a week within rounding of its plan counts as hit
+    var weeksHit = weeks.filter(function (w) { return w.done > 0 && w.done >= w.planned - near; }).length;
     var bestOf = function (list) { return list.reduce(function (b, x) { return x.done > b.done ? x : b; }, { done: 0, label: '' }); };
     if (kind === 'event') {
       // The app can't know whether the day happened: the person says so on the report page.

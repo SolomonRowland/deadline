@@ -24,7 +24,11 @@
   }
 
   // ---------- formatting ----------
-  function num(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // 1234.5 -> "1,234.5", 45 -> "45". One decimal place, and only when there is one: 0.3 miles is not "0 miles".
+  function num(n) {
+    var p = (Math.round(n * 10) / 10).toString().split('.');
+    return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (p[1] ? '.' + p[1] : '');
+  }
   // The unit as it reads after a number: "Push-Ups", or "Push-Up" after a 1.
   function unit(goal, n) { return !goal.unit ? 'done' : n != null && num(n) === '1' ? singular(goal.unit) : goal.unit; }
   // One of something, from what the person typed: Push-Ups -> Push-Up, Miles Run -> Mile Run, Stories -> Story.
@@ -57,9 +61,10 @@
     };
   }
   // Due when the set time has passed today (within the window) and it hasn't gone out today yet.
+  // The schedule runs every 15 minutes, so a time after 11:44 PM goes out at 11:45, not after midnight on the wrong day.
   function due(time, local, lastKey) {
     if (!time) return false;
-    var at = minutesOf(time);
+    var at = Math.min(minutesOf(time), 23 * 60 + 44);
     return local.minutes >= at && local.minutes < at + WINDOW_MINUTES && lastKey !== local.key;
   }
 
@@ -97,6 +102,7 @@
     return { kind: 'evening', title: goal.name || 'Deadline',
       body: num(s.todayLeft) + ' left to stay on pace today. ' + num(s.doneToday) + ' of ' + num(s.todayTarget) + ' done.' };
   }
+  function daysUntil(n) { return 'Next one due ' + (n === 0 ? 'today.' : n === 1 ? 'tomorrow.' : 'in ' + n + ' days.'); }
   // The last 7 days (today included) and what the next 7 ask for.
   function weekly(E, goal, s) {
     var p = s.plan;
@@ -104,20 +110,26 @@
     var from = Math.max(p.start, s.today - 6), to = Math.min(s.today, p.end);
     var done = E.doneThrough(p, to) - E.doneThrough(p, from - 1);
     var planned = E.paceThrough(p, to) - E.paceThrough(p, from - 1);
+    if (!p.decimals) planned = Math.round(planned);
     var best = 0;
     for (var d = from; d <= to; d++) best = Math.max(best, +(goal.logs || {})[E.dayToKey(d)] || 0);
     var next = 0;
     for (d = s.today + 1; d <= Math.min(s.today + 7, p.end); d++) next += s.targets[d] || 0;
+    // A handful of big ones: no weekly plan to compare with, so say where it stands.
+    if (s.kind === 'count') {
+      return { kind: 'weekly', title: (goal.name || 'Deadline') + ': your week', body: (done > 0 ? num(done) + ' this week. ' : '') + num(s.done) + ' of ' + num(s.target) + ' ' + unit(goal, s.target) + ' done.' +
+        (s.done >= s.target ? ' Goal reached.' : s.today >= p.end ? ' The deadline has passed.' : s.nextDue ? (s.overdue ? ' The next one is overdue.' : ' ' + daysUntil(s.nextDueDay - s.today)) : '') };
+    }
     var body = 'This week: ' + num(done) + ' of ' + num(planned) + ' ' + unit(goal, planned) + '.';
     if (s.stats.streak > 1) body += ' Streak: ' + s.stats.streak + ' days.';
     if (best > 0) body += ' Best day: ' + num(best) + '.';
-    body += s.today < p.end ? ' Next week: ' + num(next) + '.' : ' The deadline has passed: ' + num(s.done) + ' of ' + num(s.target) + ' in all.';
+    body += s.done >= s.target ? ' Goal reached.' : s.today < p.end ? ' Next week: ' + num(next) + '.' : ' The deadline has passed: ' + num(s.done) + ' of ' + num(s.target) + ' in all.';
     return { kind: 'weekly', title: (goal.name || 'Deadline') + ': your week', body: body };
   }
 
-  // A goal still needs something today: it's running, today isn't a day off, and at least 1 is left.
+  // A goal still needs something today: it's running, today isn't a day off, and some is left.
   // The app icon counts these goals (not the amounts, which can be different units).
-  function owes(s) { return s.status === 'active' && !s.isRest && Math.round(s.todayLeft) > 0; }
+  function owes(s) { return s.status === 'active' && !s.isRest && s.todayLeft > 0; }
   function badgeCount(E, goals, todayKey) { return goals.filter(function (g) { return owes(E.summary(g, todayKey)); }).length; }
   // Everything due right now for one phone.
   //   goals     the deadlines this person takes part in, with their own logs and days off

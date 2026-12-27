@@ -219,7 +219,7 @@
     text(doc, r.name, pcx, py + 236, { font: 'bold', size: 23, color: WHITE, align: 'center', max: pw - 36, min: 11 });
     text(doc, num(r.done), pcx, py + 318, { font: 'bold', size: 58, color: RED, align: 'center', max: pw - 36, min: 20 });
     text(doc, unitOf(r, r.done) + (r.kind === 'event' ? ' trained' : ' completed'), pcx, py + 342, { font: 'semi', size: 12, color: WHITE, align: 'center', max: pw - 36 });
-    text(doc, (r.over > 0 ? num(r.percent, 0) + '% of the ' : 'of the ') + num(r.target) + (r.kind === 'event' ? ' planned' : ' goal'), pcx, py + 359, { size: 8.5, color: SOFT, align: 'center' });
+    text(doc, (r.over > 0 ? num(Math.floor(r.percent), 0) + '% of the ' : 'of the ') + num(r.target) + (r.kind === 'event' ? ' planned' : ' goal'), pcx, py + 359, { size: 8.5, color: SOFT, align: 'center' });
     doc.setDrawColor(CARD_LINE); doc.setLineWidth(0.8); doc.line(px + 24, py + ph - 74, px + pw - 24, py + ph - 74);
     label(doc, 'Started', px + 24, py + ph - 48, { size: 6.5 });
     text(doc, date(r.startKey), px + 24, py + ph - 30, { font: 'semi', size: 10, color: WHITE });
@@ -261,7 +261,7 @@
     text(doc, r.name, M, 114, { font: 'bold', size: 24, max: CW, min: 13 });
     text(doc, num(r.target) + ' ' + unitOf(r, r.target) + '  ·  ' + date(r.startKey) + ' to ' + date(r.endKey) + (o.owner ? '  ·  ' + o.owner : ''), M, 132, { size: 10, color: MUTE, max: CW });
     card(doc, M, 146, CW, 66);
-    var c = r.counts, four = tilesOf(r), stats = [[r.kind === 'event' ? 'Trained' : 'Completed', num(r.done), unitOf(r, r.done)], ['Result', r.reached ? (r.kind === 'event' ? 'Done' : 'Reached') : num(r.percent, 0) + '%', r.headline],
+    var c = r.counts, four = tilesOf(r), stats = [[r.kind === 'event' ? 'Trained' : 'Completed', num(r.done), unitOf(r, r.done)], ['Result', r.reached ? (r.kind === 'event' ? 'Done' : 'Reached') : num(Math.floor(r.percent), 0) + '%', r.headline],
       four[0], four[1], four[2], four[3]];
     stats.forEach(function (s, i) {
       var x = M + 14 + i * (CW - 14) / 6, w = (CW - 14) / 6 - 10;

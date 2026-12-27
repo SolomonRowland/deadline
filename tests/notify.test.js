@@ -272,3 +272,24 @@ test('the built server functions are up to date', () => {
   const after = ['notify', 'team-ping'].map((n) => fs.readFileSync(`${__dirname}/../supabase/functions/${n}/index.ts`, 'utf8'));
   assert.deepStrictEqual(after, before, 'run python3 tools/build_functions.py and commit the result');
 });
+
+test('small measured goals are not "0 miles"', () => {
+  const g = goal({ name: '100 Miles', unit: 'miles', target: 100, start: '2027-01-01', end: '2027-12-31' });
+  assert.match(N.messages(E, [g], {}, {}, at('2027-01-04T13:05:00Z')).messages[0].body, /^Today: 0\.\d miles\. /);
+  assert.strictEqual(N.badgeCount(E, [g], '2027-01-04'), 1, 'and it counts on the app icon until it is done');
+  assert.strictEqual(N.badgeCount(E, [Object.assign({}, g, { logs: { '2027-01-04': 5 } })], '2027-01-04'), 0);
+});
+
+test('weekly recap for a count goal says where it stands, and a finished goal says so', () => {
+  const sunday = E.keyToDay('2027-01-10');
+  const count = goal({ kind: 'count', name: '14ers', unit: 'summits', target: 14, cadences: [], logs: { '2027-01-05': 1 } });
+  const body = N.weekly(E, count, E.summary(count, E.dayToKey(sunday))).body;
+  assert.match(body, /^1 this week\. 1 of 14 summits done\. Next one due in \d+ days\.$/);
+  const done = goal({ target: 100, logs: { '2027-01-05': 100 } });
+  assert.match(N.weekly(E, done, E.summary(done, '2027-01-10')).body, /Goal reached\.$/);
+});
+
+test('a reminder set just before midnight still goes out that day', () => {
+  const prefs = { morning: null, weekly: null, evening: '23:55', checkpoints: false };
+  assert.deepStrictEqual(kinds(N.messages(E, [goal()], prefs, {}, at('2027-01-05T05:45:00Z'))), ['evening']);
+});
