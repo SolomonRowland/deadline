@@ -125,14 +125,28 @@
   // ---------- moments ----------
   var MILESTONES = [10, 25, 50, 75, 90, 100];
   // Compare before and after a change: a milestone crossed, or a sub-deadline just covered.
-  function celebrate(goal, before) {
+  // The most logged in one go on this goal so far: { n, key (the day), days (how many days have one) }.
+  function oneGo(goal) {
+    var best = { n: 0, key: null, days: 0 };
+    Object.keys(goal.more || {}).forEach(function (k) {
+      var n = Math.min(+(goal.more[k] || {}).top || 0, +(goal.logs || {})[k] || 0);
+      if (n > 0) best.days++;
+      if (n > best.n) { best.n = n; best.key = k; }
+    });
+    return best;
+  }
+  // `record` is set when this entry beat the most in one go: { n, was, wasKey }.
+  function celebrate(goal, before, record) {
+    var unit = record && F.unit(goal, record.n);
     var after = E.summary(goal, E.localTodayKey()), crossed = null;
     MILESTONES.forEach(function (m) { if (before.percent < m && after.percent >= m) crossed = m; });
     if (crossed) {
       return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Goal Complete' : crossed + '% done',
         done: crossed === 100, canExtend: crossed === 100 && S.canEdit(goal) && after.kind !== 'event',
+        record: record ? 'New record: ' + F.num(record.n) + ' ' + unit + ' in one go.' : '',
         text: F.num(after.done) + ' of ' + F.num(after.target) + ' ' + F.unit(goal, after.target) + (crossed === 100 ? '. You did it.' : '. ' + F.num(after.remaining) + ' to go.') });
     }
+    if (record) return showMoment({ kind: 'record', title: 'New Record', big: F.num(record.n), unit: unit, text: 'Your last best was ' + F.num(record.was) + ' on ' + F.shortDate(record.wasKey) + '.' });
     after.periods.forEach(function (p, i) {
       var was = before.periods[i];
       if (crossed || p.kind === 'final' || !was || was.name !== p.name || was.met || !p.met) return;
@@ -194,9 +208,12 @@
     if (!goal || !(amount > 0) || !S.canLog(goal)) return;
     var id = goal.id, before = +goal.logs[key] || 0, was = E.summary(goal, key);
     var moreBefore = goal.more && goal.more[key] ? JSON.parse(JSON.stringify(goal.more[key])) : null;
+    // A record needs something to beat: a best from an earlier day. The first day's sets just set the mark.
+    var best = oneGo(goal), size = Math.round(amount * 100) / 100;
+    var beat = goal.kind !== 'count' && size > best.n && best.days > (moreBefore && moreBefore.top > 0 ? 1 : 0);
     setLog(goal, key, before + amount, mergeMore(goal, moreBefore, extras, note, amount));
     changed();
-    celebrate(goal, was);
+    celebrate(goal, was, beat ? { n: size, was: best.n, wasKey: best.key } : null);
     D.cloud.teamPing(goal, amount, key);
     toast('Added ' + F.num(amount) + ' ' + F.unit(goal, amount), function () {
       var g = S.goalById(id);   // look it up again: a sync may have replaced the object
@@ -641,7 +658,7 @@
       $pull.classList.toggle('on', d > 4); $text.textContent = label;
     }
     function blocked(e) {
-      return busy || scrolled() > 0 || ui.sheet || document.querySelector('#moment.on') ||
+      return busy || scrolled() > 0 || ui.sheet || $moment.innerHTML ||
         (e.target.closest && e.target.closest('input, textarea, select, .chart, .sheet'));
     }
     document.addEventListener('touchstart', function (e) {

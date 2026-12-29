@@ -3,9 +3,10 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.45';
+  var APP_VERSION = '2.46';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.46', items: ['Beat the most you\'ve ever logged in one go on a goal and a New Record page tells you.'] },
     { v: '2.45', items: ['Every column in the data report now lines up on the left.'] },
     { v: '2.44', items: ['Your biggest single entry is now recorded. The record shows on your certificate as Most in One Go, and week by week in the data report.',
       'Forgot to split up your sets, or want to add an old record? Tap the day on the Calendar and fill in Most in One Go.'] },

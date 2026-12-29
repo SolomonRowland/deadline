@@ -567,7 +567,9 @@
     var big = m.kind === 'milestone';
     return '<div class="moment-bg" data-act="moment-close"></div><div class="moment' + (big ? ' milestone' : '') + '" role="status">' +
       (big ? ring(m.percent / 100, '<div class="ring-big">' + m.percent + '%</div>') : '<div class="moment-line"><i></i></div>') +
-      '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
+      '<h2>' + esc(m.title) + '</h2>' +
+      (m.kind === 'record' ? '<div class="moment-big">' + esc(m.big) + '</div><p class="moment-unit">' + esc(m.unit) + ' in one go</p>' : '') +
+      '<p>' + esc(m.text) + '</p>' + (m.record ? '<p class="good-t"><b>' + esc(m.record) + '</b></p>' : '') +
       (m.done
         // The whole goal is done: offer what comes next instead of "Keep Going".
         ? '<div class="moment-next"><button class="primary" data-act="moment-report">See Completion Report</button>' +

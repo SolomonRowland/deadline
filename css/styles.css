@@ -403,6 +403,9 @@ ol.steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 .moment { position: fixed; z-index: 13; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 40px)); padding: 24px 20px 18px; text-align: center; background: var(--sheet); border: 1px solid var(--laser-edge); border-radius: 10px; box-shadow: 0 0 40px var(--glow-soft); animation: pop .25s ease-out; }
 .moment h2 { margin-top: 6px; font-size: 20px; }
 .moment .ring { width: 150px; height: 150px; margin: 0 auto 8px; }
+/* New Record: the number is the news. */
+.moment-big { font: 700 64px/1.1 var(--head); margin-top: 6px; overflow-wrap: anywhere; }
+.moment-unit { font-weight: 600; margin: 0 0 10px; }
 .moment-line { height: 3px; margin: 8px 20px 16px; background: var(--laser); box-shadow: 0 0 8px var(--laser), 0 0 18px var(--glow); position: relative; }
 .moment-line i { position: absolute; right: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); }
 @keyframes pop { from { transform: translate(-50%, -46%); opacity: 0; } }

@@ -23,13 +23,16 @@ const expect = (ok, what) => { if (!ok) throw new Error('FAIL: ' + what); consol
   await p.click('#ed button[type=submit]'); await p.waitForSelector('.log');
   const id = db.deadlines[0].id, uid = db.users[0].id;
   // Earlier days, logged before single entries were recorded
-  for (let d = 1; d < 28; d++) if (d % 6) db.logs.push({ deadline_id: id, user_id: uid, day: '2026-12-' + String(d).padStart(2, '0'), amount: 25 + d % 4 * 5, extra: null });
+  for (let d = 1; d < 28; d++) if (d % 6) db.logs.push({ deadline_id: id, user_id: uid, day: '2026-12-' + String(d).padStart(2, '0'), amount: 20 + d % 4 * 5, extra: null });
   await p.evaluate(() => window.Deadline.cloud.pull()); await p.waitForTimeout(300);
   const row = day => db.logs.find(l => l.day === day), top = day => (row(day).extra || {}).top;
   const log = async n => { await p.fill('#amount', String(n)); await p.click('.log button[type=submit]'); await p.waitForTimeout(150);
-    await p.evaluate(() => { const c = document.querySelector('#moment [data-act=moment-close]'); if (c) c.click(); }); };
+    const said = await p.evaluate(() => { const m = document.querySelector('#moment'), t = m.innerText; const c = m.querySelector('button[data-act=moment-close]'); if (c) c.click(); return t; });
+    return said.replace(/\s+/g, ' '); };
+  const isRecord = t => /new record/i.test(t);
 
-  await log(10); await log(10); await log(10);
+  expect(!isRecord(await log(10)), 'the first set on a goal has nothing to beat, so no New Record');
+  await log(10); expect(!isRecord(await log(10)), 'nor does the rest of that first day');
   expect(row('2026-12-28').amount === 30 && top('2026-12-28') === 10, 'three sets of 10 are 30 for the day and 10 in one go');
   await log(42); expect(top('2026-12-28') === 42, 'a set of 42 becomes the most in one go');
   await log(75); await p.click('[data-act=undo]'); await p.waitForTimeout(150);
@@ -40,12 +43,19 @@ const expect = (ok, what) => { if (!ok) throw new Error('FAIL: ' + what); consol
   await p.screenshot({ path: SHOTS + '/onego-day.png' });
   const had = row('2026-12-16').amount; await p.fill('#daytop', '500'); await p.click('[data-form=setday] button[type=submit]'); await p.waitForTimeout(200);
   expect(top('2026-12-16') === had, 'an old day can be filled in, but never above that day\'s total');
-  await p.click('[data-act=day][data-key="2026-12-16"]'); await p.fill('#daytop', '20'); await p.click('[data-form=setday] button[type=submit]'); await p.waitForTimeout(200);
-  expect(top('2026-12-16') === 20, 'and corrected afterwards');
+  await p.click('[data-act=day][data-key="2026-12-16"]'); await p.fill('#daytop', '15'); await p.click('[data-form=setday] button[type=submit]'); await p.waitForTimeout(200);
+  expect(top('2026-12-16') === 15, 'and corrected afterwards');
   await p.reload(); await p.waitForSelector('.log'); await p.waitForTimeout(400);
-  await log(62);
+  // The next day: matching the best says nothing, beating it does, and beating it again does again
+  await p.clock.setFixedTime(new Date('2026-12-29T18:30:00')); await p.reload(); await p.waitForSelector('.log'); await p.waitForTimeout(400);
+  expect(!isRecord(await log(42)), 'matching the best is not a record');
+  await p.fill('#amount', '43'); await p.click('.log button[type=submit]'); await p.waitForSelector('.moment'); await p.waitForTimeout(350);
+  const pop = (await p.innerText('.moment')).replace(/\s+/g, ' ');
+  expect(/New Record 43 Push-Ups in one go Your last best was 42 on Dec 28\./i.test(pop), 'one more than the best: ' + pop);
+  await p.screenshot({ path: SHOTS + '/onego-record-pop.png' }); await p.click('.moment button[data-act=moment-close]');
+  const next = await log(62); expect(isRecord(next) && /62/.test(next) && /43/.test(next), 'beating it again the same day: ' + next);
   for (let left; (left = 1000 - db.logs.reduce((n, l) => n + l.amount, 0)) > 0;) await log(Math.min(left, 40));
-  await p.waitForTimeout(300); expect(top('2026-12-28') === 62, 'the record is still 62 at the finish');
+  await p.waitForTimeout(300); expect(top('2026-12-29') === 62, 'the record is still 62 at the finish');
   await p.evaluate(() => { const c = document.querySelector('[data-act=moment-close]'); c && c.click(); });
   await p.click('[data-act=report]'); await p.waitForTimeout(300);
   expect(/most in one go/i.test(await p.innerText('main.view')), 'the report shows it once the goal is done');
