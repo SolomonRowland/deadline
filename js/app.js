@@ -137,16 +137,16 @@
   }
   // `record` is set when this entry beat the most in one go: { n, was, wasKey }.
   function celebrate(goal, before, record) {
-    var unit = record && F.unit(goal, record.n);
+    var unit = record && F.unit(goal, record.n), sets = window.DeadlineReport.inSets(goal);
     var after = E.summary(goal, E.localTodayKey()), crossed = null;
     MILESTONES.forEach(function (m) { if (before.percent < m && after.percent >= m) crossed = m; });
     if (crossed) {
       return showMoment({ kind: 'milestone', percent: crossed, title: crossed === 100 ? 'Goal Complete' : crossed + '% done',
         done: crossed === 100, canExtend: crossed === 100 && S.canEdit(goal) && after.kind !== 'event',
-        record: record ? 'New record: ' + F.num(record.n) + ' ' + unit + ' in one go.' : '',
+        record: record ? 'New record: ' + F.num(record.n) + ' ' + unit + (sets ? ' in a single set.' : ' in one go.') : '',
         text: F.num(after.done) + ' of ' + F.num(after.target) + ' ' + F.unit(goal, after.target) + (crossed === 100 ? '. You did it.' : '. ' + F.num(after.remaining) + ' to go.') });
     }
-    if (record) return showMoment({ kind: 'record', title: 'New Record', big: F.num(record.n), unit: unit, text: 'Your last best was ' + F.num(record.was) + ' on ' + F.shortDate(record.wasKey) + '.' });
+    if (record) return showMoment({ kind: 'record', title: sets ? 'New Single Set Record' : 'New Record', sets: sets, big: F.num(record.n), unit: unit, text: 'Your last best was ' + F.num(record.was) + ' on ' + F.shortDate(record.wasKey) + '.' });
     after.periods.forEach(function (p, i) {
       var was = before.periods[i];
       if (crossed || p.kind === 'final' || !was || was.name !== p.name || was.met || !p.met) return;

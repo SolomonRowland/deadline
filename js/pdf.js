@@ -121,6 +121,13 @@
   }
   function label(doc, s, x, y, o) { return text(doc, s.toUpperCase(), x, y, Object.assign({ font: 'semi', size: 7, space: 1.4, color: RED }, o || {})); }
 
+  // A small heading that has to fit: the letters move closer together first, then shrink a little.
+  function fitLabel(doc, s, x, y, size, space, max) {
+    doc.setFont(FONT.semi, 'normal'); doc.setFontSize(size);
+    if (widthOf(doc, s.toUpperCase(), space) > max) space = space * 0.45;
+    label(doc, s, x, y, { size: size, space: space, max: max, min: 4.6 });
+  }
+
   // ---------- the certificate ----------
   // One sideways Letter page: a dark panel with the logo, goal and total on the left, the certificate and its numbers on the right.
   // r: a report from DeadlineReport.build. o: { owner: the person's name or '', issuedKey: 'YYYY-MM-DD' }
@@ -144,7 +151,7 @@
   }
   function tile(doc, x, y, w, h, t, s) {
     s = s || 1; card(doc, x, y, w, h, 7);
-    label(doc, t[0], x + 11 * s, y + h * 0.26, { size: 6.3 * s, space: 1 * s, max: w - 18 * s });
+    fitLabel(doc, t[0], x + 11 * s, y + h * 0.26, 6.3 * s, 1 * s, w - 18 * s);
     text(doc, t[1], x + 11 * s, y + h * 0.62, { font: 'bold', size: 20 * s, color: WHITE, max: w - 20 * s, min: 9 });
     text(doc, t[2], x + 11 * s, y + h * 0.83, { size: 7.2 * s, color: SOFT, max: w - 18 * s });
   }
@@ -265,7 +272,7 @@
       four[0], four[1], four[2], four[3]];
     stats.forEach(function (s, i) {
       var x = M + 14 + i * (CW - 14) / 6, w = (CW - 14) / 6 - 10;
-      label(doc, s[0], x, 164, { size: 6.2, space: 1 });
+      fitLabel(doc, s[0], x, 164, 6.2, 1, w);
       text(doc, s[1], x, 187, { font: 'bold', size: 16, color: i === 0 ? RED : WHITE, max: w, min: 9 });
       text(doc, s[2], x, 200, { size: 6.8, color: SOFT, max: w });
     });
@@ -340,7 +347,7 @@
         { title: 'Partial', w: 8, value: function (p) { return num(p.partial); } },
         { title: 'Missed', w: 8, value: function (p) { return num(p.missed); } },
         { title: 'Off', w: 6, value: function (p) { return num(p.off); } }]).concat(oneGo ? [
-        { title: 'Most in One Go', w: 19, value: function (p) { return p.top ? num(p.top) : '-'; }, font: bold }] : []).concat([
+        { title: r.inSets ? 'Single Set' : 'Most in One Go', w: 19, value: function (p) { return p.top ? num(p.top) : '-'; }, font: bold }] : []).concat([
         { title: 'So Far', w: 15, value: function (p) { return num(p.cum); }, font: bold }]);
     };
     var planned = r.months.reduce(function (n, m) { return n + m.planned; }, 0);

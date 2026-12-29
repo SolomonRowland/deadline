@@ -29,7 +29,7 @@ const expect = (ok, what) => { if (!ok) throw new Error('FAIL: ' + what); consol
   const log = async n => { await p.fill('#amount', String(n)); await p.click('.log button[type=submit]'); await p.waitForTimeout(150);
     const said = await p.evaluate(() => { const m = document.querySelector('#moment'), t = m.innerText; const c = m.querySelector('button[data-act=moment-close]'); if (c) c.click(); return t; });
     return said.replace(/\s+/g, ' '); };
-  const isRecord = t => /new record/i.test(t);
+  const isRecord = t => /new (single set )?record/i.test(t);
 
   expect(!isRecord(await log(10)), 'the first set on a goal has nothing to beat, so no New Record');
   await log(10); expect(!isRecord(await log(10)), 'nor does the rest of that first day');
@@ -37,7 +37,7 @@ const expect = (ok, what) => { if (!ok) throw new Error('FAIL: ' + what); consol
   await log(42); expect(top('2026-12-28') === 42, 'a set of 42 becomes the most in one go');
   await log(75); await p.click('[data-act=undo]'); await p.waitForTimeout(150);
   expect(row('2026-12-28').amount === 72 && top('2026-12-28') === 42, 'undoing a set takes its record back too');
-  expect(!/one go/i.test((await p.innerText('main.view')).replace(/VERSION[\s\S]*?(?=DAY \d)/i, '')), 'nothing about it on Today');
+  expect(!/one go|single set/i.test((await p.innerText('main.view')).replace(/VERSION[\s\S]*?(?=DAY \d)/i, '')), 'nothing about it on Today');
 
   await p.click('[data-tab=calendar]'); await p.click('[data-act=day][data-key="2026-12-16"]'); await p.waitForSelector('#daytop'); await p.waitForTimeout(350);
   await p.screenshot({ path: SHOTS + '/onego-day.png' });
@@ -51,14 +51,14 @@ const expect = (ok, what) => { if (!ok) throw new Error('FAIL: ' + what); consol
   expect(!isRecord(await log(42)), 'matching the best is not a record');
   await p.fill('#amount', '43'); await p.click('.log button[type=submit]'); await p.waitForSelector('.moment'); await p.waitForTimeout(350);
   const pop = (await p.innerText('.moment')).replace(/\s+/g, ' ');
-  expect(/New Record 43 Push-Ups in one go Your last best was 42 on Dec 28\./i.test(pop), 'one more than the best: ' + pop);
+  expect(/New Single Set Record 43 Push-Ups Your last best was 42 on Dec 28\./i.test(pop), 'one more than the best: ' + pop);
   await p.screenshot({ path: SHOTS + '/onego-record-pop.png' }); await p.click('.moment button[data-act=moment-close]');
   const next = await log(62); expect(isRecord(next) && /62/.test(next) && /43/.test(next), 'beating it again the same day: ' + next);
   for (let left; (left = 1000 - db.logs.reduce((n, l) => n + l.amount, 0)) > 0;) await log(Math.min(left, 40));
   await p.waitForTimeout(300); expect(top('2026-12-29') === 62, 'the record is still 62 at the finish');
   await p.evaluate(() => { const c = document.querySelector('[data-act=moment-close]'); c && c.click(); });
   await p.click('[data-act=report]'); await p.waitForTimeout(300);
-  expect(/most in one go/i.test(await p.innerText('main.view')), 'the report shows it once the goal is done');
+  expect(/single set record/i.test(await p.innerText('main.view')), 'the report shows it once the goal is done');
   await p.screenshot({ path: SHOTS + '/onego-report.png', fullPage: true });
   for (const kind of ['certificate', 'record']) {
     const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('[data-act=pdf][data-kind=' + kind + ']')]);

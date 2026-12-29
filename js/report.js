@@ -19,6 +19,11 @@
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   // A goal has a report once it's reached, or once its deadline has passed.
+  // What to call the most logged in one entry. Reps come in sets; miles, pages and dollars don't.
+  var REPS = /\b((push|pull|sit|chin|press|step|muscle|get)[- ]?ups?|burpees?|squats?|lunges?|dips?|crunch(es)?|jumping jacks?|jacks?|curls?|press(es)?|deadlifts?|rows?|swings?|thrusters?|reps?|repetitions?)\b/i;
+  function inSets(goal) { return REPS.test(goal.unit || goal.name || ''); }
+  function recordName(goal) { return inSets(goal) ? 'Single Set Record' : 'Most in One Go'; }
+
   function isFinished(E, goal, todayKey) {
     var plan = E.buildPlan(goal), today = E.keyToDay(todayKey || E.localTodayKey());
     if (!(plan.total > 0) || today < plan.start) return false;
@@ -108,7 +113,7 @@
       finishedKey: reached && finishedDay != null ? E.dayToKey(finishedDay) : null, daysEarly: daysEarly,
       totalDays: plan.count, daysTaken: (reached && finishedDay != null ? finishedDay : last) - plan.start + 1,
       counts: counts, counted: counted, hitRate: counted ? counts.hit / counted * 100 : 0,
-      best: best, top: top, longestStreak: longest, longestStreakEndKey: longestEnd,
+      best: best, top: top, recordName: recordName(goal), inSets: inSets(goal), longestStreak: longest, longestStreakEndKey: longestEnd,
       average: counted ? doneAll / counted : 0,
       headline: headline, days: days, weeks: weeks, months: months
     };
@@ -119,7 +124,7 @@
   function tiles(r, f) {
     var c = r.counts, s = function (n, word) { return f.num(n) + ' ' + word + (n === 1 ? '' : 's'); };
     // The record for one entry takes the Days Off spot once there is one; days off are counted in the day line and the tables.
-    var off = r.top.amount > 0 ? ['Most in One Go', f.num(r.top.amount), f.date(r.top.key)] : ['Days Off', f.num(c.off), 'planned rest'];
+    var off = r.top.amount > 0 ? [r.recordName, f.num(r.top.amount), f.date(r.top.key)] : ['Days Off', f.num(c.off), 'planned rest'];
     if (r.kind === 'event') return [
       ['Weeks Hit', f.num(r.weeksHit), 'of ' + s(r.weeks.length, 'week')],
       ['Biggest Week', f.num(r.bestWeek.done), r.bestWeek.label],
@@ -146,7 +151,7 @@
       ['Daily Average', f.num(r.average, r.decimals), 'per active day']];
   }
 
-  var api = { build: build, isFinished: isFinished, tiles: tiles };
+  var api = { build: build, isFinished: isFinished, tiles: tiles, recordName: recordName, inSets: inSets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadlineReport = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

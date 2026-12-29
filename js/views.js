@@ -568,7 +568,7 @@
     return '<div class="moment-bg" data-act="moment-close"></div><div class="moment' + (big ? ' milestone' : '') + '" role="status">' +
       (big ? ring(m.percent / 100, '<div class="ring-big">' + m.percent + '%</div>') : '<div class="moment-line"><i></i></div>') +
       '<h2>' + esc(m.title) + '</h2>' +
-      (m.kind === 'record' ? '<div class="moment-big">' + esc(m.big) + '</div><p class="moment-unit">' + esc(m.unit) + ' in one go</p>' : '') +
+      (m.kind === 'record' ? '<div class="moment-big">' + esc(m.big) + '</div><p class="moment-unit">' + esc(m.unit) + (m.sets ? '' : ' in one go') + '</p>' : '') +
       '<p>' + esc(m.text) + '</p>' + (m.record ? '<p class="good-t"><b>' + esc(m.record) + '</b></p>' : '') +
       (m.done
         // The whole goal is done: offer what comes next instead of "Keep Going".
@@ -698,7 +698,7 @@
       h += '<form data-form="setday" data-key="' + key + '"><label>Total for This Day' +
         '<input id="dayval" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + (logged ? F.inputNum(logged) : '') + '"></label>' +
         (s.kind === 'count' ? '<label>Which One?<input id="daynote" maxlength="200" autocomplete="off" value="' + esc(((view.more || {})[key] || {}).note || '') + '" placeholder="Optional"></label>' : '') +
-        (s.kind === 'count' ? '' : '<label>Most in One Go<input id="daytop" type="text" inputmode="decimal" autocomplete="off" class="num" placeholder="Optional" value="' +
+        (s.kind === 'count' ? '' : '<label>' + window.DeadlineReport.recordName(view) + '<input id="daytop" type="text" inputmode="decimal" autocomplete="off" class="num" placeholder="Optional" value="' +
           (((view.more || {})[key] || {}).top > 0 ? F.inputNum(view.more[key].top) : '') + '"></label>') +
         extraInputs(view, (view.more || {})[key]) +
         '<div class="btns"><button class="primary" type="submit">Save</button></div></form>';

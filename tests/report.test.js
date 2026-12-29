@@ -93,7 +93,13 @@ test('the most done in one go: best of the goal, best of each week, and its plac
   const g = goal({ logs, more, start: '2027-01-04', end: '2027-01-17', weekStart: 1 }), r = R.build(E, g, '2027-01-20');
   assert.deepStrictEqual(r.top, { amount: 60, key: '2027-01-12' }, 'never more than the day itself');
   assert.deepStrictEqual(r.weeks.map((w) => w.top), [45, 60]);
-  assert.deepStrictEqual(R.tiles(r, f)[2], ['Most in One Go', '60', '2027-01-12']);
+  assert.deepStrictEqual(R.tiles(r, f)[2], ['Single Set Record', '60', '2027-01-12']);
   const old = R.build(E, goal({ logs, start: '2027-01-04', end: '2027-01-17' }), '2027-01-20');
   assert.strictEqual(R.tiles(old, f)[2][0], 'Days Off', 'a goal with no single entries recorded looks as before');
+});
+
+test('the record is a single set for reps, and the most in one go for everything else', () => {
+  for (const unit of ['Push-Ups', 'pullups', 'sit ups', 'Squats', 'burpees', 'reps']) assert.strictEqual(R.recordName({ unit }), 'Single Set Record', unit);
+  for (const unit of ['Miles', 'Pages', 'Dollars', 'Minutes', 'steps', 'Hours Rowed']) assert.strictEqual(R.recordName({ unit }), 'Most in One Go', unit);
+  assert.strictEqual(R.recordName({ unit: '', name: '1,000 Push-Ups' }), 'Single Set Record', 'with no unit the name decides');
 });

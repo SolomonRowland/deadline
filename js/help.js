@@ -32,7 +32,7 @@
           'To fill in an earlier day, open the Calendar tab and tap that day.'
         ],
         notes: ['The ring shows what\'s left today. It says Completed when today is covered.',
-          'Add each set on its own and Deadline remembers your biggest one for the certificate. Beat it on a later day and a New Record page tells you. If you added several sets together, tap Edit Today and fix Most in One Go.'] },
+          'Add each set on its own and Deadline remembers your biggest one for the certificate. Beat it on a later day and a New Record page tells you. If you added several sets together, tap Edit Today and fix Single Set Record. Goals that aren\'t in sets, like miles or pages, call it Most in One Go.'] },
       { id: 'install', title: 'Put Deadline on Your Home Screen', summary: 'Opens full screen like any other app and works offline.',
         steps: [
           'In Safari, open Settings in Deadline, tap Add to Home Screen, then Open Share Page.',
