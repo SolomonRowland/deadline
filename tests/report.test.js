@@ -86,3 +86,14 @@ test('a count goal lists each one and has no missed days', () => {
   assert.strictEqual(r.headline, 'Finished 22 days early');
   assert.strictEqual(r.ring, 100);
 });
+
+test('the most done in one go: best of the goal, best of each week, and its place on the certificate', () => {
+  const logs = { '2027-01-04': 100, '2027-01-06': 90, '2027-01-12': 60 }, f = { num: String, date: (k) => k, short: (k) => k };
+  const more = { '2027-01-04': { top: 30 }, '2027-01-06': { top: 45, a: 5 }, '2027-01-12': { top: 80 } };
+  const g = goal({ logs, more, start: '2027-01-04', end: '2027-01-17', weekStart: 1 }), r = R.build(E, g, '2027-01-20');
+  assert.deepStrictEqual(r.top, { amount: 60, key: '2027-01-12' }, 'never more than the day itself');
+  assert.deepStrictEqual(r.weeks.map((w) => w.top), [45, 60]);
+  assert.deepStrictEqual(R.tiles(r, f)[2], ['Most in One Go', '60', '2027-01-12']);
+  const old = R.build(E, goal({ logs, start: '2027-01-04', end: '2027-01-17' }), '2027-01-20');
+  assert.strictEqual(R.tiles(old, f)[2][0], 'Days Off', 'a goal with no single entries recorded looks as before');
+});

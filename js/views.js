@@ -696,6 +696,8 @@
       h += '<form data-form="setday" data-key="' + key + '"><label>Total for This Day' +
         '<input id="dayval" type="text" inputmode="decimal" autocomplete="off" class="num" value="' + (logged ? F.inputNum(logged) : '') + '"></label>' +
         (s.kind === 'count' ? '<label>Which One?<input id="daynote" maxlength="200" autocomplete="off" value="' + esc(((view.more || {})[key] || {}).note || '') + '" placeholder="Optional"></label>' : '') +
+        (s.kind === 'count' ? '' : '<label>Most in One Go<input id="daytop" type="text" inputmode="decimal" autocomplete="off" class="num" placeholder="Optional" value="' +
+          (((view.more || {})[key] || {}).top > 0 ? F.inputNum(view.more[key].top) : '') + '"></label>') +
         extraInputs(view, (view.more || {})[key]) +
         '<div class="btns"><button class="primary" type="submit">Save</button></div></form>';
     } else if (!future) {

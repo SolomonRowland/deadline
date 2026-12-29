@@ -3,9 +3,11 @@
   'use strict';
   var D = window.Deadline, S = D.store, F = D.fmt, V = D.views;
   var esc = F.esc;
-  var APP_VERSION = '2.43';
+  var APP_VERSION = '2.44';
   // Newest first. Shown once on Today after an update, and always under About.
   var WHATS_NEW = [
+    { v: '2.44', items: ['Your biggest single entry is now recorded. The record shows on your certificate as Most in One Go, and week by week in the data report.',
+      'Forgot to split up your sets, or want to add an old record? Tap the day on the Calendar and fill in Most in One Go.'] },
     { v: '2.43', items: ['A full check of the app. It now opens right away on a weak signal, or with none.',
       'Sets logged while the app is syncing, or while the server is down, are kept and sent as soon as it can.',
       'Small goals read right: whole numbers for things like push-ups, one decimal for miles and hours, and 100% only when it\'s really done.',

@@ -159,7 +159,7 @@
   function sync(goal, op) { if (S.shared(goal)) D.cloud.queue(op); }
   function changed() { S.save(); render(); R.schedule(); }
 
-  // `more` is the day's extras ({ a: 45, note: 'Mt. Elbert' }); leave it out to keep what's there.
+  // `more` is the day's extras ({ a: 45, note: 'Mt. Elbert', top: 40 }, top being the most added in one go); leave it out to keep what's there.
   function setLog(goal, key, amount, more) {
     if (amount > 0) goal.logs[key] = Math.round(amount * 100) / 100; else delete goal.logs[key];
     goal.more = goal.more || {};
@@ -177,8 +177,10 @@
     return out;
   }
   // Adding to a day that already has extras: totals add up, a best keeps the higher, an average takes the newer.
-  function mergeMore(goal, old, extras, note) {
+  // `amount` is this one entry: the day keeps its biggest, for the certificate and the data report.
+  function mergeMore(goal, old, extras, note, amount) {
     var m = Object.assign({}, old || {});
+    if (goal.kind !== 'count') m.top = Math.max(+m.top || 0, Math.round(amount * 100) / 100);
     (goal.extras || []).forEach(function (x) {
       var v = extras && extras[x.id];
       if (!(v > 0)) return;
@@ -192,7 +194,7 @@
     if (!goal || !(amount > 0) || !S.canLog(goal)) return;
     var id = goal.id, before = +goal.logs[key] || 0, was = E.summary(goal, key);
     var moreBefore = goal.more && goal.more[key] ? JSON.parse(JSON.stringify(goal.more[key])) : null;
-    setLog(goal, key, before + amount, mergeMore(goal, moreBefore, extras, note));
+    setLog(goal, key, before + amount, mergeMore(goal, moreBefore, extras, note, amount));
     changed();
     celebrate(goal, was);
     D.cloud.teamPing(goal, amount, key);
@@ -463,6 +465,9 @@
       var was = E.summary(goal, E.localTodayKey());
       var more = readExtras(form), noteEl = document.getElementById('daynote');
       if (noteEl && noteEl.value.trim()) more.note = noteEl.value.trim().slice(0, 200);
+      // The total for a day isn't one set, so only what's typed in its own box counts as the most in one go.
+      var topEl = document.getElementById('daytop'), top = topEl ? F.parseNum(topEl.value) : NaN;
+      if (top > 0 && amount > 0) more.top = Math.round(Math.min(top, amount) * 100) / 100;
       setLog(goal, key, amount > 0 ? amount : 0, more);
       ui.sheet = null;
       changed();

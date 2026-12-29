@@ -33,7 +33,7 @@
     var round = function (x) { return plan.decimals ? Math.round(x * 10) / 10 : Math.round(x); };
     var logs = goal.logs || {}, more = goal.more || {}, kind = plan.kind, wins = [];
     var days = [], counts = { hit: 0, partial: 0, missed: 0, off: 0, free: 0 };
-    var best = { amount: 0, key: null }, finishedDay = null;
+    var best = { amount: 0, key: null }, top = { amount: 0, key: null }, finishedDay = null;
     var streak = 0, longest = 0, longestEnd = null, day;
     for (day = plan.start; day <= last; day++) {
       var key = E.dayToKey(day), done = +logs[key] || 0, active = E.isActive(plan, day);
@@ -43,19 +43,22 @@
       if (plan.loose && done > 0) wins.push({ key: key, amount: done, cum: cum, note: (more[key] && more[key].note) || '' });
       counts[status]++;
       if (done > best.amount) best = { amount: done, key: key };
+      // The most added in one go, never more than the day's own total.
+      var one = plan.loose ? 0 : Math.min(+(more[key] || {}).top || 0, done);
+      if (one > top.amount) top = { amount: one, key: key };
       if (finishedDay == null && total > 0 && cum >= total - EPS) finishedDay = day;
       if (status === 'hit') { streak++; if (streak > longest) { longest = streak; longestEnd = key; } }
       else if (status === 'partial' || status === 'missed') streak = 0;
-      days.push({ day: day, key: key, dow: E.parts(day).dow, target: target, done: done, cum: cum, pace: E.paceThrough(plan, day), status: status, more: more[key] || null });
+      days.push({ day: day, key: key, dow: E.parts(day).dow, target: target, done: done, cum: cum, top: one, pace: E.paceThrough(plan, day), status: status, more: more[key] || null });
     }
 
     // Totals for a run of days: what the steady pace planned, what was done, and how the days went.
     function span(from, to, label) {
-      var out = { label: label, startKey: E.dayToKey(from), endKey: E.dayToKey(to), hit: 0, partial: 0, missed: 0, off: 0, free: 0 };
+      var out = { label: label, startKey: E.dayToKey(from), endKey: E.dayToKey(to), hit: 0, partial: 0, missed: 0, off: 0, free: 0, top: 0 };
       out.planned = round(E.paceThrough(plan, to) - E.paceThrough(plan, from - 1));
       out.done = E.doneThrough(plan, to) - E.doneThrough(plan, from - 1);
       out.cum = E.doneThrough(plan, to);
-      for (var d = from; d <= to; d++) out[days[d - plan.start].status]++;
+      for (var d = from; d <= to; d++) { out[days[d - plan.start].status]++; out.top = Math.max(out.top, days[d - plan.start].top); }
       out.active = out.hit + out.partial + out.missed;
       return out;
     }
@@ -105,7 +108,7 @@
       finishedKey: reached && finishedDay != null ? E.dayToKey(finishedDay) : null, daysEarly: daysEarly,
       totalDays: plan.count, daysTaken: (reached && finishedDay != null ? finishedDay : last) - plan.start + 1,
       counts: counts, counted: counted, hitRate: counted ? counts.hit / counted * 100 : 0,
-      best: best, longestStreak: longest, longestStreakEndKey: longestEnd,
+      best: best, top: top, longestStreak: longest, longestStreakEndKey: longestEnd,
       average: counted ? doneAll / counted : 0,
       headline: headline, days: days, weeks: weeks, months: months
     };
@@ -115,12 +118,14 @@
   // f: { num(n, decimals), date(key), short(key) } so each screen formats its own way. Returns [label, value, note].
   function tiles(r, f) {
     var c = r.counts, s = function (n, word) { return f.num(n) + ' ' + word + (n === 1 ? '' : 's'); };
+    // The record for one entry takes the Days Off spot once there is one; days off are counted in the day line and the tables.
+    var off = r.top.amount > 0 ? ['Most in One Go', f.num(r.top.amount), f.date(r.top.key)] : ['Days Off', f.num(c.off), 'planned rest'];
     if (r.kind === 'event') return [
       ['Weeks Hit', f.num(r.weeksHit), 'of ' + s(r.weeks.length, 'week')],
       ['Biggest Week', f.num(r.bestWeek.done), r.bestWeek.label],
       ['Longest Day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
       ['Days Trained', f.num(c.hit + c.partial), 'of ' + s(r.days.length, 'day')],
-      ['Days Off', f.num(c.off), 'planned rest'],
+      off,
       ['Weekly Average', f.num(r.weeks.length ? r.done / r.weeks.length : 0), 'per week']];
     if (r.kind === 'count') {
       var first = r.wins[0], last = r.wins[r.wins.length - 1];
@@ -135,7 +140,7 @@
     return [
       ['Days Hit', f.num(c.hit), 'of ' + s(r.counted, 'active day')],
       ['Days Missed', f.num(c.missed), c.partial ? 'plus ' + f.num(c.partial) + ' partial' : 'nothing logged'],
-      ['Days Off', f.num(c.off), 'planned rest'],
+      off,
       ['Longest Streak', f.num(r.longestStreak), r.longestStreak === 1 ? 'day in a row' : 'days in a row'],
       ['Best Day', f.num(r.best.amount), r.best.key ? f.date(r.best.key) : ''],
       ['Daily Average', f.num(r.average, r.decimals), 'per active day']];

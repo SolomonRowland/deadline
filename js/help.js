@@ -31,7 +31,8 @@
           'Made a mistake? Tap Undo on the message that appears, or tap Edit Today and type the right total.',
           'To fill in an earlier day, open the Calendar tab and tap that day.'
         ],
-        notes: ['The ring shows what\'s left today. It says Completed when today is covered.'] },
+        notes: ['The ring shows what\'s left today. It says Completed when today is covered.',
+          'Add each set on its own and Deadline remembers your biggest one for the certificate. If you added several sets together, tap Edit Today and fix Most in One Go.'] },
       { id: 'install', title: 'Put Deadline on Your Home Screen', summary: 'Opens full screen like any other app and works offline.',
         steps: [
           'In Safari, open Settings in Deadline, tap Add to Home Screen, then Open Share Page.',
@@ -134,7 +135,7 @@
       { id: 'report', img: 'report', alt: 'A completion report', title: 'Your Completion Report and Certificate', summary: 'A summary of the whole goal, with PDFs to keep.',
         steps: [
           'When you reach your total, or the deadline passes, a "See Your Completion Report" row appears on Today and on the goal\'s page.',
-          'The report shows how many days you hit, missed and took off, your longest streak, your best day and each month and week.',
+          'The report shows how many days you hit, missed and took off, your longest streak, your best day, the most you did in one go, and each month and week.',
           'Tap Download Certificate for a one-page sideways certificate of completion, or Download Data Report for every day, week and month.'
         ],
         notes: ['On an iPhone the PDF opens in the share sheet. Choose Save to Files or Print from there.', 'The first PDF needs a connection. After that they work offline.'] },

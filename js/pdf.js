@@ -140,7 +140,7 @@
   function daysLine(r) {
     var c = r.counts;
     return r.kind === 'count' ? num(r.done) + ' of ' + num(r.target) + ' ' + unitOf(r, r.target)
-      : num(c.hit) + ' hit  ·  ' + num(c.partial) + ' partial  ·  ' + num(c.missed) + ' missed';
+      : num(c.hit) + ' hit  ·  ' + num(c.partial) + ' partial  ·  ' + num(c.missed) + ' missed' + (c.off ? '  ·  ' + num(c.off) + ' off' : '');
   }
   function tile(doc, x, y, w, h, t, s) {
     s = s || 1; card(doc, x, y, w, h, 7);
@@ -318,18 +318,21 @@
     var right = 'right', bold = function () { return 'semi'; };
     var diff = { title: 'Difference', w: 12, align: right, value: function (p) { return signed(p.done - p.planned); },
       color: function (p) { return p.done - p.planned < -0.05 ? RED : INK; } };
-    var periodCols = function (first, firstW) {
+    var oneGo = r.top.amount > 0;   // only when single entries were recorded
+    var periodCols = function (first) {
+      if (oneGo) first.w = 26;   // an extra column squeezes the others; keep the week's dates whole
       return [first,
         { title: 'Planned', w: 12, align: right, value: function (p) { return num(p.planned); }, color: function () { return MUTE; } },
         { title: 'Done', w: 12, align: right, value: function (p) { return num(p.done); }, font: bold }, diff].concat(r.kind === 'count' ? [] : [
         { title: 'Hit', w: 7, align: right, value: function (p) { return num(p.hit); } },
         { title: 'Partial', w: 8, align: right, value: function (p) { return num(p.partial); } },
         { title: 'Missed', w: 8, align: right, value: function (p) { return num(p.missed); } },
-        { title: 'Off', w: 6, align: right, value: function (p) { return num(p.off); } }]).concat([
+        { title: 'Off', w: 6, align: right, value: function (p) { return num(p.off); } }]).concat(oneGo ? [
+        { title: 'Most in One Go', w: 19, align: right, value: function (p) { return p.top ? num(p.top) : '-'; }, font: bold }] : []).concat([
         { title: 'Running Total', w: 15, align: right, value: function (p) { return num(p.cum); }, font: bold }]);
     };
     var planned = r.months.reduce(function (n, m) { return n + m.planned; }, 0);
-    var totals = [null, num(planned), num(r.done), signed(r.done - planned)].concat(r.kind === 'count' ? [] : [num(c.hit), num(c.partial), num(c.missed), num(c.off)]).concat([num(r.done)]);
+    var totals = [null, num(planned), num(r.done), signed(r.done - planned)].concat(r.kind === 'count' ? [] : [num(c.hit), num(c.partial), num(c.missed), num(c.off)]).concat(oneGo ? [num(r.top.amount)] : []).concat([num(r.done)]);
     table('By Month', r.kind === 'event' ? 'Planned is the training plan' : 'Planned is the steady pace to the deadline', periodCols({ title: 'Month', w: 20, value: function (p) { return p.label; }, font: bold }),
       r.months, { total: ['Whole Goal'].concat(totals.slice(1)) });
     table('By Week', plural(r.weeks.length, 'week'), periodCols({ title: 'Week', w: 20, value: function (p) {
