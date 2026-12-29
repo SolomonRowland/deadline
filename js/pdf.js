@@ -271,18 +271,30 @@
     });
     y = 240;
 
-    // A table that carries its header onto each new page. cols: [{ title, w (share of the width), align, value(row), color(row), font(row) }]
+    // Everything in a table lines up on the left, headers and numbers alike.
+    // A table that carries its header onto each new page. cols: [{ title, w (share of the width), value(row), color(row), font(row) }]
     function table(title, note, cols, rows, o2) {
       o2 = o2 || {};
       var total = cols.reduce(function (n, col) { return n + col.w; }, 0), x = M, RH = 15;
-      cols.forEach(function (col) { col.x = x; col.px = col.w / total * CW; x += col.px; });
+      // Every column is at least as wide as its header and its longest number; what's left over is shared out by weight.
+      doc.setFont(FONT.semi, 'normal'); doc.setFontSize(6.3);
+      cols.forEach(function (col, i) { col.min = i ? widthOf(doc, col.title.toUpperCase(), 0.8) + 15 : 60; });
+      doc.setFont(FONT.bold, 'normal'); doc.setFontSize(8.6);
+      cols.forEach(function (col, i) {
+        if (!i || col.dot) return;
+        rows.map(function (row) { return row.group ? '' : col.value(row); }).concat(o2.total && o2.total[i] || '').forEach(function (v) {
+          col.min = Math.max(col.min, Math.min(90, doc.getTextWidth(String(v)) + 13));
+        });
+      });
+      var spare = CW - cols.reduce(function (n, col) { return n + col.min; }, 0);
+      cols.forEach(function (col) { col.x = x; col.px = col.min + spare * col.w / total; x += col.px; });
       function head(again) {
-        text(doc, title + (again ? ' (continued)' : ''), M, y, { font: 'bold', size: 13 });
-        if (note && !again) text(doc, note, M + CW, y, { size: 8, color: MUTE, align: 'right' });
+        var tw = text(doc, title + (again ? ' (continued)' : ''), M, y, { font: 'bold', size: 13 }).width;
+        if (note && !again) text(doc, note, M + tw + 10, y, { size: 8, color: MUTE });
         y += 9;
         doc.setFillColor(CARD); doc.roundedRect(M, y, CW, 18, 3, 3, 'F');
         cols.forEach(function (col) {
-          text(doc, col.title.toUpperCase(), col.align === 'right' ? col.x + col.px - 8 : col.x + 8, y + 12, { font: 'semi', size: 6.3, space: 0.8, color: WHITE, align: col.align });
+          text(doc, col.title.toUpperCase(), col.x + 8, y + 12, { font: 'semi', size: 6.3, space: 0.8, color: WHITE });
         });
         y += 18;
       }
@@ -292,16 +304,16 @@
         if (need(RH + 2)) { head(true); stripe = 0; }
         if (row.group) {            // a month heading inside the daily table
           doc.setFillColor(WHITE); rule(doc, M, y + RH + 3.5, M + CW, INK, 0.8);
-          text(doc, row.group, M + 8, y + 13, { font: 'bold', size: 9 });
-          text(doc, row.note, M + CW - 8, y + 13, { font: 'semi', size: 8, color: MUTE, align: 'right' });
+          var gw = text(doc, row.group, M + 8, y + 13, { font: 'bold', size: 9 }).width;
+          text(doc, row.note, M + 18 + gw, y + 13, { font: 'semi', size: 8, color: MUTE });
           y += RH + 4; stripe = 0; return;
         }
         if (stripe++ % 2) { doc.setFillColor(ZEBRA); doc.rect(M, y, CW, RH, 'F'); }
         cols.forEach(function (col) {
           var v = col.value(row);
           if (col.dot) { doc.setFillColor(col.dot(row)); doc.circle(col.x + 11, y + RH / 2, 2.4, 'F'); }
-          text(doc, v, col.align === 'right' ? col.x + col.px - 8 : col.x + (col.dot ? 19 : 8), y + 10.6,
-            { font: col.font ? col.font(row) : 'regular', size: 8.4, color: col.color ? col.color(row) : INK, align: col.align, max: col.px - (col.dot ? 24 : 12) });
+          text(doc, v, col.x + (col.dot ? 19 : 8), y + 10.6,
+            { font: col.font ? col.font(row) : 'regular', size: 8.4, color: col.color ? col.color(row) : INK, max: col.px - (col.dot ? 24 : 12), min: 6 });
         });
         y += RH;
       });
@@ -309,45 +321,45 @@
         need(RH + 4); rule(doc, M, y + 1, M + CW, INK, 0.8);
         cols.forEach(function (col, i) {
           var v = o2.total[i]; if (v == null) return;
-          text(doc, v, col.align === 'right' ? col.x + col.px - 8 : col.x + 8, y + 13, { font: 'bold', size: 8.6, align: col.align });
+          text(doc, v, col.x + 8, y + 13, { font: 'bold', size: 8.6 });
         });
         y += RH + 4;
       }
       y += 22;
     }
-    var right = 'right', bold = function () { return 'semi'; };
-    var diff = { title: 'Difference', w: 12, align: right, value: function (p) { return signed(p.done - p.planned); },
+    var bold = function () { return 'semi'; };
+    var diff = { title: 'Diff', w: 12, value: function (p) { return signed(p.done - p.planned); },
       color: function (p) { return p.done - p.planned < -0.05 ? RED : INK; } };
     var oneGo = r.top.amount > 0;   // only when single entries were recorded
     var periodCols = function (first) {
-      if (oneGo) first.w = 26;   // an extra column squeezes the others; keep the week's dates whole
+      first.w = 200;   // the numbers are short: the room goes to the week's dates
       return [first,
-        { title: 'Planned', w: 12, align: right, value: function (p) { return num(p.planned); }, color: function () { return MUTE; } },
-        { title: 'Done', w: 12, align: right, value: function (p) { return num(p.done); }, font: bold }, diff].concat(r.kind === 'count' ? [] : [
-        { title: 'Hit', w: 7, align: right, value: function (p) { return num(p.hit); } },
-        { title: 'Partial', w: 8, align: right, value: function (p) { return num(p.partial); } },
-        { title: 'Missed', w: 8, align: right, value: function (p) { return num(p.missed); } },
-        { title: 'Off', w: 6, align: right, value: function (p) { return num(p.off); } }]).concat(oneGo ? [
-        { title: 'Most in One Go', w: 19, align: right, value: function (p) { return p.top ? num(p.top) : '-'; }, font: bold }] : []).concat([
-        { title: 'Running Total', w: 15, align: right, value: function (p) { return num(p.cum); }, font: bold }]);
+        { title: 'Planned', w: 12, value: function (p) { return num(p.planned); }, color: function () { return MUTE; } },
+        { title: 'Done', w: 12, value: function (p) { return num(p.done); }, font: bold }, diff].concat(r.kind === 'count' ? [] : [
+        { title: 'Hit', w: 7, value: function (p) { return num(p.hit); } },
+        { title: 'Partial', w: 8, value: function (p) { return num(p.partial); } },
+        { title: 'Missed', w: 8, value: function (p) { return num(p.missed); } },
+        { title: 'Off', w: 6, value: function (p) { return num(p.off); } }]).concat(oneGo ? [
+        { title: 'Most in One Go', w: 19, value: function (p) { return p.top ? num(p.top) : '-'; }, font: bold }] : []).concat([
+        { title: 'So Far', w: 15, value: function (p) { return num(p.cum); }, font: bold }]);
     };
     var planned = r.months.reduce(function (n, m) { return n + m.planned; }, 0);
     var totals = [null, num(planned), num(r.done), signed(r.done - planned)].concat(r.kind === 'count' ? [] : [num(c.hit), num(c.partial), num(c.missed), num(c.off)]).concat(oneGo ? [num(r.top.amount)] : []).concat([num(r.done)]);
     table('By Month', r.kind === 'event' ? 'Planned is the training plan' : 'Planned is the steady pace to the deadline', periodCols({ title: 'Month', w: 20, value: function (p) { return p.label; }, font: bold }),
       r.months, { total: ['Whole Goal'].concat(totals.slice(1)) });
     table('By Week', plural(r.weeks.length, 'week'), periodCols({ title: 'Week', w: 20, value: function (p) {
-      return p.label + '  ·  ' + shortDate(p.startKey) + (p.endKey === p.startKey ? '' : ' to ' + shortDate(p.endKey)); } }),
+      return p.label + '  ·  ' + shortDate(p.startKey) + (p.endKey === p.startKey ? '' : ' to ' + (parts(p.endKey).m === parts(p.startKey).m ? parts(p.endKey).d : shortDate(p.endKey))); } }),
       r.weeks, { total: ['Whole Goal'].concat(totals.slice(1)) });
 
     if (r.kind === 'count') {
       table('Each One', plural(r.wins.length, 'day') + ' logged', [
         { title: 'Date', w: 26, value: function (x) { var p = parts(x.key); return DOW[new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay()] + ', ' + MON[p.m] + ' ' + p.d + ', ' + p.y; } },
         { title: 'Which One', w: 44, value: function (x) { return x.note || '-'; }, font: bold },
-        { title: 'Logged', w: 12, align: right, value: function (x) { return num(x.amount); } },
-        { title: 'Running Total', w: 18, align: right, value: function (x) { return num(x.cum); }, font: bold }], r.wins);
+        { title: 'Logged', w: 12, value: function (x) { return num(x.amount); } },
+        { title: 'Running Total', w: 18, value: function (x) { return num(x.cum); }, font: bold }], r.wins);
     }
     var extraCols = r.extras.map(function (x) {
-      return { title: x.name, w: 12, align: right, value: function (d) { return d.more && +d.more[x.id] > 0 ? num(+d.more[x.id]) : '-'; }, color: function () { return MUTE; } };
+      return { title: x.name, w: 12, value: function (d) { return d.more && +d.more[x.id] > 0 ? num(+d.more[x.id]) : '-'; }, color: function () { return MUTE; } };
     });
     // Every day, grouped under its month.
     var dayRows = [], mi = 0;
@@ -364,11 +376,11 @@
     var tone = { hit: RED, partial: MUTE, missed: INK, off: SOFT, free: SOFT };
     if (r.kind !== 'count') table('Every Day', plural(r.days.length, 'day'), [
       { title: 'Date', w: 24, value: function (d) { var p = parts(d.key); return DOW[d.dow] + ', ' + MON[p.m] + ' ' + p.d + ', ' + p.y; } },
-      { title: 'Target', w: 14, align: right, value: function (d) { return d.status === 'off' || d.status === 'free' ? '-' : num(d.target); }, color: function () { return MUTE; } },
-      { title: 'Done', w: 14, align: right, value: function (d) { return d.done ? num(d.done) : '-'; }, font: bold },
-      { title: 'Difference', w: 14, align: right, value: function (d) { return d.status === 'off' || d.status === 'free' ? '-' : signed(d.done - d.target); },
+      { title: 'Target', w: 14, value: function (d) { return d.status === 'off' || d.status === 'free' ? '-' : num(d.target); }, color: function () { return MUTE; } },
+      { title: 'Done', w: 14, value: function (d) { return d.done ? num(d.done) : '-'; }, font: bold },
+      { title: 'Difference', w: 14, value: function (d) { return d.status === 'off' || d.status === 'free' ? '-' : signed(d.done - d.target); },
         color: function (d) { return d.status !== 'off' && d.done - d.target < -0.05 ? RED : INK; } },
-      { title: 'Running Total', w: 17, align: right, value: function (d) { return num(d.cum); } }].concat(extraCols).concat([
+      { title: 'Running Total', w: 17, value: function (d) { return num(d.cum); } }].concat(extraCols).concat([
       { title: 'Result', w: 17, value: function (d) { return (r.kind === 'count' ? RESULT_COUNT : RESULT)[d.status]; }, dot: function (d) { return tone[d.status]; },
         font: function (d) { return d.status === 'hit' || d.status === 'missed' ? 'semi' : 'regular'; },
         color: function (d) { return d.status === 'hit' ? RED : d.status === 'missed' ? INK : MUTE; } }
